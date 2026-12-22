@@ -1,0 +1,77 @@
+[
+ {
+  "attack": "botnet",
+  "authors": 736,
+  "ours": 736
+ },
+ {
+  "attack": "ddos",
+  "authors": 95144,
+  "ours": 93178
+ },
+ {
+  "attack": "dos goldeneye",
+  "authors": 7567,
+  "ours": 7916
+ },
+ {
+  "attack": "dos hulk",
+  "authors": 158468,
+  "ours": 158026
+ },
+ {
+  "attack": "dos slowhttptest",
+  "authors": 1740,
+  "ours": 2670
+ },
+ {
+  "attack": "dos slowloris",
+  "authors": 3859,
+  "ours": 5052
+ },
+ {
+  "attack": "ftp-patator",
+  "authors": 3972,
+  "ours": 3991
+ },
+ {
+  "attack": "heartbleed",
+  "authors": 11,
+  "ours": 1
+ },
+ {
+  "attack": "infiltration",
+  "authors": 36,
+  "ours": 16
+ },
+ {
+  "attack": "infiltration - portscan",
+  "authors": 71767,
+  "ours": 66528
+ },
+ {
+  "attack": "portscan",
+  "authors": 159066,
+  "ours": 160196
+ },
+ {
+  "attack": "ssh-patator",
+  "authors": 2961,
+  "ours": 2961
+ },
+ {
+  "attack": "web attack - brute force",
+  "authors": 73,
+  "ours": 73
+ },
+ {
+  "attack": "web attack - sql injection",
+  "authors": 13,
+  "ours": 13
+ },
+ {
+  "attack": "web attack - xss",
+  "authors": 18,
+  "ours": 18
+ }
+]

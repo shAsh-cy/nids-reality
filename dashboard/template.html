@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIDS Reality Check</title>
+<meta name="description" content="How flow-based machine-learning intrusion detectors score once labels, flows and tests are realistic.">
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:dark;
+  --ground:#07141a; --panel:#0c1d25; --raise:#12303a; --line:#274552; --ink:#edf1ee; --soft:#a9bcc2;
+  --cy:#3cc4d8; --bar:#2aa9bd; --red:#ff5a4a; --redtext:#ff8a7c;
+  --d:0; /* distortion, 0..1, set from the selected scheme's real drop */
+  --display:Bahnschrift,"DIN Condensed","Avenir Next Condensed","Roboto Condensed","Helvetica Neue",Arial,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 var(--body);overflow-x:hidden;overflow-x:clip}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:clamp(16px,4vw,48px)}
+a{color:var(--cy)}
+:focus-visible,label:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+label:has(input:focus-visible){z-index:2}
+.skip{position:absolute;left:16px;top:-60px;background:var(--ink);color:var(--ground);padding:8px 14px;z-index:9}
+.skip:focus{top:12px}
+h1,h2,h3{font-family:var(--display);font-stretch:75%;line-height:1;margin:0;text-wrap:balance}
+p{margin:0 0 .9em;max-width:66ch}
+.soft{color:var(--soft)}
+.num{font-variant-numeric:tabular-nums}
+
+/* hero */
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 56px;align-items:end;padding-block:44px 28px}
+h1{font-size:clamp(3.2rem,9.4vw,8rem);font-weight:700;letter-spacing:-.02em;line-height:.84;position:relative}
+.gl{position:relative;display:block;width:max-content;max-width:100%}
+.gl::before,.gl::after{content:attr(data-t);content:attr(data-t) / "";position:absolute;inset:0;pointer-events:none}
+.gl::before,.gl::after{background:var(--ground);width:calc(100% + .1em)}
+.gl::before{text-shadow:-.035em 0 var(--red);clip-path:inset(39% -.1em 48% -.1em);transform:translateX(-.042em)}
+.gl::after{text-shadow:.035em 0 var(--cy);clip-path:inset(70% -.1em 18% -.1em);transform:translateX(.05em)}
+.ask{font-size:clamp(1.08rem,1.5vw,1.3rem);line-height:1.45;margin:0}
+.stage{position:relative;border-block:1px solid var(--line);background:#040d11}
+#sig{display:block;width:100%;height:clamp(210px,31vw,430px)}
+#pause{position:absolute;right:16px;top:14px}
+button,select,input[type=search]{font:inherit;color:var(--ink);background:var(--raise);border:1px solid #4d7482;border-radius:2px;padding:7px 12px;min-height:40px;max-width:100%}
+button{cursor:pointer}
+button:hover,select:hover{border-color:var(--ink)}
+.read{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 28px;align-items:center;padding-block:22px}
+.read b{font:700 clamp(2.4rem,4.6vw,3.8rem)/1 var(--display);font-variant-numeric:tabular-nums}
+.read p{margin:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+.steps label{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--panel);padding:14px 14px 16px;cursor:pointer;border-top:4px solid var(--line);min-height:112px}
+.steps label:hover{background:var(--raise)}
+.steps label:has(:checked){background:var(--raise);border-top-color:var(--cy)}
+.steps label:has(:checked)::after{content:"";position:absolute;top:-4px;left:42%;width:30%;height:4px;background:var(--red);transform:translate(calc(var(--d)*18px),calc(var(--d)*7px))}
+.steps input,.seg input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+.steps span{font-size:.94rem;line-height:1.25}
+.steps strong{font:700 1.7rem/1 var(--display);font-variant-numeric:tabular-nums}
+::placeholder{color:var(--soft);opacity:1}
+#acount{max-width:none}
+.sec.full{grid-template-columns:minmax(0,1fr)}.sec.full>header{position:static}
+.facts{max-width:none;display:flex;flex-wrap:wrap;gap:6px 34px;padding:22px 0 0;margin:0;color:var(--soft);font-size:.95rem}
+.facts b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* sections: the rule above each one slips apart with --d */
+section{padding-block:64px 8px;position:relative}
+.slip{height:22px;margin-bottom:30px;position:relative}
+.slip i{position:absolute;height:2px;background:var(--line);top:10px}
+.slip i:nth-child(1){left:0;width:18%}
+.slip i:nth-child(2){left:18%;width:9%;background:var(--red);transform:translateY(calc(var(--d)*-9px))}
+.slip i:nth-child(3){left:27%;width:31%;transform:translateY(calc(var(--d)*6px))}
+.slip i:nth-child(4){left:58%;width:5%;background:var(--cy);transform:translateY(calc(var(--d)*-5px))}
+.slip i:nth-child(5){left:63%;width:37%}
+.slip i{transition:transform .35s steps(4)}
+.sec{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px 56px;align-items:start}
+.sec>header{position:sticky;top:24px}
+h2{font-size:clamp(2rem,3.3vw,2.9rem);font-weight:700;margin-bottom:18px;letter-spacing:-.01em;position:relative}
+h2.hit::after{content:attr(data-t);content:attr(data-t) / "";position:absolute;inset:0;color:var(--red);background:var(--ground);clip-path:inset(40% 0 38% 0);animation:slip .5s steps(5) both;pointer-events:none}
+@keyframes slip{0%{transform:translateX(-26px)}40%{transform:translateX(16px);clip-path:inset(12% 0 70% 0)}80%{transform:translateX(-7px);clip-path:inset(66% 0 14% 0)}100%{transform:none;opacity:0}}
+h3{font-size:1.35rem;font-weight:600;margin:34px 0 12px}
+.say{font-size:1.14rem;line-height:1.5;margin-bottom:22px}
+.none{border:1px dashed #4d7482;padding:18px 20px;color:var(--soft);max-width:none}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin-bottom:24px}
+.ctl>label{display:grid;gap:4px;font-size:.9rem;color:var(--soft);min-width:0}
+.seg{display:flex;flex-wrap:wrap;gap:2px}
+.seg label{position:relative;background:var(--panel);border-bottom:3px solid var(--line);padding:8px 14px;min-height:40px;font-size:.95rem;cursor:pointer}
+.seg label:hover{background:var(--raise)}
+.seg label:has(:checked){background:var(--raise);border-bottom-color:var(--cy)}
+.key{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:.9rem;color:var(--soft);margin:16px 0 0}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:22px;height:12px;display:inline-block;flex:none}
+.k-bar{background:var(--bar)} .k-lost,.lost{background:repeating-linear-gradient(115deg,var(--red) 0 2px,transparent 2px 7px)}
+.k-err{height:2px!important;background:var(--ink)} .k-oth{width:2px!important;height:14px!important;background:var(--soft)}
+
+.row{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) 118px;gap:6px 20px;align-items:center;padding:12px 0;border-top:1px solid #1a323c}
+.row:last-of-type{border-bottom:1px solid #1a323c}
+.row .t{line-height:1.3}
+.row small,td small,th small{display:block;color:var(--soft);font-size:.86rem;line-height:1.35}
+.row .v{font-variant-numeric:tabular-nums;text-align:right;line-height:1.25}
+.row .v b{font:700 1.35rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.trk{position:relative;height:30px;background:linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid var(--line)}
+.trk>*{position:absolute}
+.fill{left:0;top:7px;height:16px;background:var(--bar);border-radius:0 3px 3px 0}
+.lost{top:7px;height:16px;opacity:.85}
+.err{top:14px;height:2px;background:var(--ink);box-shadow:0 0 0 1px var(--ground)}
+.err::before,.err::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--ink);box-shadow:0 0 0 1px var(--ground)}
+.err::before{left:0}.err::after{right:0}
+.oth{top:2px;width:2px;height:26px;margin-left:-1px;background:var(--soft);opacity:.65}
+.axis{display:flex;justify-content:space-between;font-size:.85rem;color:var(--soft);font-variant-numeric:tabular-nums}
+.ax{border:0!important;padding:6px 0 0}
+.dual{grid-template-columns:minmax(0,190px) minmax(0,1fr) minmax(0,1fr)}
+.cellv{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums;font-size:.95rem;flex-wrap:wrap}
+.log{background:none;border-inline:1px solid var(--line)}
+.log .tick{top:0;bottom:0;width:1px;background:var(--line)}
+.log .tgt{top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.dot{width:14px;height:14px;top:8px;margin-left:-7px;background:var(--cy);border:2px solid var(--ground);border-radius:50%}
+.dot.over{background:var(--red);border-radius:0;transform:rotate(45deg)}
+
+.scroll{overflow-x:auto;max-width:100%;border-block:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:.95rem;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #1a323c;vertical-align:middle;white-space:nowrap}
+th{font-weight:600;color:var(--soft);font-size:.9rem;vertical-align:bottom}
+tbody th{color:var(--ink);font-weight:400;font-size:.95rem;vertical-align:middle}
+.l{text-align:left}
+tbody tr:hover>*{background-color:#102832}
+.heat td{padding:0;border:2px solid var(--ground);text-align:center;min-width:92px;height:46px}
+.heat tbody tr:not(.grp) th{padding-left:0;position:sticky;left:0;background:var(--ground);z-index:1}
+.heat thead th:first-child{padding-left:0}
+.heat .grp th{padding:20px 0 9px;color:var(--soft);font-size:.9rem}
+.heat .grp:hover>*{background:none}
+.ramp{width:160px!important;background:linear-gradient(90deg,#10262f,#1c5a69,#2f9db0,#a5ecf4)}
+.pipe{list-style:none;margin:0 0 30px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px}
+.pipe li{background:var(--panel);padding:16px 16px 18px;font-size:.94rem;line-height:1.42;color:var(--soft);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,0 0)}
+.pipe b{display:block;color:var(--ink);font:600 1.15rem/1.2 var(--display);margin-bottom:6px}
+.div{position:relative;width:190px;height:18px;margin-left:auto}
+.div i{position:absolute;top:3px;height:12px}
+.div::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--soft)}
+.iv{position:relative;width:130px;height:16px;margin:5px 0 0 auto;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.iv i{position:absolute;top:7px;height:2px;background:var(--ink)}
+.iv u{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--cy);border:2px solid var(--ground)}
+.lim{margin:0;padding:0;list-style:none;columns:2 320px;column-gap:44px}
+.lim li{break-inside:avoid;padding:0 0 18px;color:var(--soft)}
+.lim b{display:block;color:var(--ink)}
+details{margin-top:18px} summary{cursor:pointer;padding:8px 0;color:var(--cy)}
+.big{max-height:640px;overflow:auto}
+.big thead th{position:sticky;top:0;background:var(--panel);padding:0;z-index:1}
+.big thead button{background:none;border:0;width:100%;text-align:inherit;color:inherit;font-weight:600;padding:10px 12px;white-space:nowrap}
+.big thead button:hover{color:var(--ink)}
+.big thead button:focus-visible{outline-offset:-3px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:#07141a;padding:9px 12px;font-size:.9rem;line-height:1.4;max-width:290px;white-space:pre-line;font-variant-numeric:tabular-nums}
+footer{padding-block:56px 48px;color:var(--soft);font-size:.92rem}
+[hidden]{display:none!important}
+
+@media (max-width:980px){
+  .top,.sec{grid-template-columns:minmax(0,1fr)}
+  .sec>header{position:static}
+  .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .top{padding-block:28px 22px}
+  section{padding-top:44px}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps label{min-height:98px}
+  .read{grid-template-columns:minmax(0,1fr)}
+  .row{grid-template-columns:minmax(0,1fr) auto}
+  .row .trk,.row .axis{grid-column:1/-1}
+  .row .trk{order:3}
+  .dual{grid-template-columns:minmax(0,1fr)}
+  .dual .trk{order:0}
+  .ax>span:empty{display:none}
+  .dual.ax{display:none}
+  .pipe li{clip-path:none}
+  #pause{position:static;display:block;margin:10px 16px 10px auto}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  h2.hit::after{content:none}
+  #pause{display:none}
+}
+@media (forced-colors:active){
+  .trk,.trk *,.heat td,.div,.div i,.iv,.iv *,.key i,.stage canvas{forced-color-adjust:none}
+  .steps label:has(:checked),.seg label:has(:checked){outline:2px solid Highlight}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#collapse">Skip to results</a>
+<main>
+<noscript><p class="wrap" style="padding-block:20px">This page draws its results with JavaScript. Turn it on to see them.</p></noscript>
+<div class="wrap top">
+  <h1><span class="gl" data-t="NIDS">NIDS</span> <span class="gl" data-t="Reality">Reality</span> <span class="gl" data-t="Check">Check</span></h1>
+  <p class="ask">Machine-learning intrusion detectors report near-perfect scores on public datasets. Do they still work once the labels and the flow construction are fixed, and the test uses attacks or networks they have never seen?</p>
+</div>
+<div class="stage"><canvas id="sig" aria-hidden="true"></canvas><button id="pause" type="button" aria-pressed="false">Pause motion</button></div>
+<div class="wrap">
+  <div class="read" aria-live="polite"><b id="rv"></b><p id="rt"></p></div>
+  <fieldset><legend class="sr">Test scheme</legend><div class="steps" id="steps"></div></fieldset>
+  <p class="facts" id="facts"></p>
+</div>
+
+<div class="wrap">
+<section id="collapse"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="sec">
+  <header><h2 id="ch">Six tests</h2><p class="soft">The same kind of model, tested up to six ways. The original data with a random split is the flattering setup from many papers. The other tests remove its shortcuts or use something new.</p><p class="soft" id="mnote"></p></header>
+  <div><div class="ctl"><label>Trained on<select data-c="train"></select></label><label>Model<select data-c="model"></select></label></div>
+  <fieldset style="margin-bottom:24px"><legend class="sr">Metric</legend><div class="seg" id="metrics"></div></fieldset>
+  <p class="say" id="csay" aria-live="polite"></p><div id="cchart"></div></div>
+</div></section>
+
+<section id="unseen"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="sec">
+  <header><h2>Unseen attacks</h2><p class="soft">Each row hides one attack from training, then tests on it. <span id="hnote"></span></p></header>
+  <div><fieldset style="margin-bottom:24px"><legend class="sr">Heatmap metric</legend><div class="seg" id="hmetrics"></div></fieldset><p class="say" id="hsay" aria-live="polite"></p><div id="heat"></div></div>
+</div></section>
+
+<section id="deployed"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="sec">
+  <header><h2>Deployed thresholds</h2><p class="soft">In real use nobody can set the threshold on the test traffic. Here it is fixed on validation data for 0.1% false positives and then carried over unchanged.</p><p class="soft">Read both columns together: a high detection rate is worth less when the false-positive rate is high too.</p></header>
+  <div><div class="ctl"><label>Trained on<select data-c="train"></select></label><label>Model<select data-c="model"></select></label></div><p class="say" id="dsay"></p><div id="dchart"></div></div>
+</div></section>
+
+<section id="data-section"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="sec">
+  <header><h2>Data and labels</h2><p class="soft">Flows are rebuilt from the raw captures. The published CSV files are used only for the flattering first setup.</p></header>
+  <div><ol class="pipe">
+    <li><b>Capture</b>CIC-IDS2017 and CSE-CIC-IDS2018 raw packets, plus an own lab recording. 128 bytes kept per packet.</li>
+    <li><b>Repair</b>Repeated packets are removed. Packets with a zero length field get their length back.</li>
+    <li><b>Flows</b>NFStream 6.6.0, IPv4. Idle timeout 60 s, active timeout 1800 s.</li>
+    <li><b>Labels</b>Corrected time windows and addresses from Liu, Engelen et al. (2022). Attempts without a payload count as benign.</li>
+    <li><b>Deduplicate</b>Flows equal in every feature and family are kept once, before any split.</li>
+    <li><b>Split</b>Six schemes. Addresses, ports and timestamps are never features.</li>
+  </ol><div id="ds"></div><h3>Label check against the authors' counts</h3><p class="say" id="lsay"></p><div id="lab"></div></div>
+</div></section>
+
+<section id="llm"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="sec full">
+  <header><h2>LLM against trees</h2><p class="soft">A small pilot: qwen2.5:7b-instruct, run locally on a CPU with a few examples in the prompt. It is compared with trees that see the same 14 values and trees that see every feature.</p></header>
+  <div id="llmbox"></div>
+</div></section>
+
+<section id="limits"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="sec">
+  <header><h2>Limits</h2><p class="soft">What these results cannot tell you.</p></header>
+  <ul class="lim">
+    <li><b>Flow ends are approximate</b>NFStream does not close a flow at TCP FIN, so some 2018 DoS Hulk connections are still merged.</li>
+    <li><b>Near-duplicates remain</b>Only exact copies are removed. Very similar flows can still sit on both sides of a random split.</li>
+    <li><b>2018 mixes machines</b>Its attacks come from captures of attacked hosts, while most benign flows come from other computers.</li>
+    <li><b>Packet sizes depend on the capture point</b>Segmentation offload changes them, so part of a cross-dataset drop can be a measurement effect.</li>
+    <li><b>Later days are new attacks</b>In both datasets the later days hold only attack families absent from training. The scheme does not measure slow drift.</li>
+    <li><b>Some 2018 traffic is absent</b>The LOIC-UDP flood and the capture day of 20 February are not included.</li>
+    <li><b>The lab is small</b>One short recording with scripted users, in Linux network namespaces.</li>
+    <li><b>UNSW-NB15 is missing</b>It was planned, but its download site was offline during the project.</li>
+    <li><b>± is not a confidence interval</b>It is the standard deviation over random seeds. It does not cover a change of network or dataset.</li>
+  </ul>
+</div></section>
+
+<section id="all"><div class="slip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <h2>Every arrangement</h2>
+  <div class="ctl" id="filters"></div><p class="soft" id="acount" aria-live="polite"></p><div id="atable"></div>
+</section>
+<footer id="foot"></footer>
+</div>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+
+<script id="data" type="application/json">__DASHBOARD_DATA__</script>
+<script>
+(function(){
+"use strict";
+var D={},bad=false;
+(function(){var s=document.getElementById("data").textContent;
+  try{D=JSON.parse(s)||{}}catch(e){ /* Python writes NaN and Infinity, which are not JSON: read them as missing */
+    try{D=JSON.parse(s.replace(/("(?:[^"\\]|\\.)*")|-?\b(?:NaN|Infinity)\b/g,function(m,q){return q||"null"}))||{}}catch(f){bad=true}}})();
+var $=function(i){return document.getElementById(i)};
+var arr=function(x){return Array.isArray(x)?x.filter(Boolean):[]};
+var ok=function(x){return typeof x==="number"&&isFinite(x)};
+var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return "&#"+c.charCodeAt(0)+";"})};
+var S=arr(D.summary),A=arr(D.arrangements),DS=arr(D.datasets),LC=arr(D.label_check),L=arr(D.llm);
+var DASH="\u2013",BOTH="cicids2017+csecicids2018";
+var SCH=[
+ ["original_random","Original data, random split","Published 2017 CSV files, every feature, duplicates left in"],
+ ["corrected_random","Corrected data, random split","Rebuilt flows, corrected labels, exact duplicates removed"],
+ ["temporal","Later days","Train on early days, test on later ones, which hold only new attacks"],
+ ["leave_one_family_out","One attack hidden","One attack is kept out of training, then tested"],
+ ["cross_dataset","Other dataset","Test on the other public dataset, attacks both share"],
+ ["lab","Own lab","Trained on both public datasets, tested on own captures"]];
+var MOD={decision_tree:"Decision tree",random_forest:"Random forest",xgboost:"XGBoost",isolation_forest:"Isolation Forest",mlp:"Small neural network (MLP)"};
+var SET={cicids2017:"CIC-IDS2017",csecicids2018:"CSE-CIC-IDS2018",lab:"Own lab"};SET[BOTH]="2017 + 2018";
+var MET=[
+ ["tpr_oracle","Detection, ideal threshold","Share of attacks found when the threshold is set on the test set's own benign flows for 0.1% false positives. This is the number papers usually report."],
+ ["tpr_deployed","Detection, carried-over threshold","Share of attacks found with the threshold fixed on validation data. The false-positive rate can differ from 0.1%; see Deployed thresholds."],
+ ["auc","ROC AUC","How well scores rank attacks above benign flows. 0.5 is guessing and 1 is perfect."],
+ ["balanced_f1","Balanced macro-F1","Mean F1 of both classes, computed as if attacks and benign flows were equally common, so schemes can be compared."]];
+var schN=function(k){var s=SCH.filter(function(x){return x[0]===k})[0];return s?s[1]:nice(k)};
+var nice=function(s){s=String(s==null?"":s).replace(/_/g," ").replace(/\b(ddos|dos|ftp|ssh|sql|xss|loic|hoic|loit|http|udp|rdp|hulk|goldeneye|slowloris|slowhttptest|patator|ares|nmap)\b/gi,function(w){var u=w.toUpperCase(),l=w.toLowerCase();return {DOS:"DoS",DDOS:"DDoS",GOLDENEYE:"GoldenEye",NMAP:"Nmap"}[u]||(/^(hulk|slow|patator|ares)/.test(l)?l.charAt(0).toUpperCase()+l.slice(1):u)});return s.charAt(0).toUpperCase()+s.slice(1)};
+var modN=function(m){return MOD[m]||nice(m)},setN=function(m){return SET[m]||String(m==null?DASH:m)};
+var get=function(r,k,w){var o=r&&r[k];if(o==null)return null;o=typeof o==="object"?o[w||"mean"]:(w?null:o);return ok(o)?o:null};
+var pct=function(v){if(!ok(v))return DASH;var p=v*100;if(p<100&&p>=99.95)return ">99.9%";return (p>0&&p<.01?"<0.01":p.toFixed(p>0&&p<1?2:1))+"%"};
+var isPct=function(k){return /^tpr|^fpr|recall/.test(k)};
+var fmt=function(v,k){return !ok(v)?DASH:isPct(k)?pct(v):v<1&&v>=.9995?">0.999":v.toFixed(3)};
+var fsd=function(v,k){return !ok(v)?"":"\u00b1 "+(isPct(k)?(v*100).toFixed(v>0&&v<.01?2:1):v.toFixed(3))};
+var int=function(v){return ok(v)?Math.round(v).toLocaleString("en-US"):DASH};
+var gap=function(a,b,k){var x=Math.abs(Math.round(a*1000)-Math.round(b*1000))/1000; /* matches the rounded numbers on screen */return isPct(k)?(x*100).toFixed(1)+" points":x.toFixed(3)};
+var clamp=function(v){return Math.max(0,Math.min(1,v))};
+var uniq=function(a){return a.filter(function(x,i){return x!=null&&a.indexOf(x)===i})};
+var none=function(t){return '<p class="none">'+esc(t)+"</p>"};
+var order=Object.keys(MOD);
+var models=uniq(S.concat(A).map(function(r){return r.model})).sort(function(a,b){return (order.indexOf(a)+1||99)-(order.indexOf(b)+1||99)});
+var trains=uniq(S.map(function(r){return r.train_on})).filter(function(t){return t!==BOTH}).sort();
+if(!trains.length)trains=["cicids2017"];
+var st={train:trains[0],model:models.indexOf("xgboost")>=0?"xgboost":models[0],metric:"tpr_oracle",heat:"tpr_oracle",step:0};
+function row(sc,m){m=m||st.model;return S.filter(function(r){return r.scheme===sc&&r.model===m&&r.train_on===(sc==="lab"?BOTH:st.train)})[0]||
+  (sc==="lab"?S.filter(function(r){return r.scheme===sc&&r.model===m})[0]:null)||null}
+/* starting score: first scheme in the list that has a value */
+function start(k){for(var i=0;i<SCH.length;i++){var v=get(row(SCH[i][0]),k);if(v!==null)return{i:i,v:v}}return null}
+function who(t){return (st.model?modN(st.model):"any model")+", trained on "+setN(t||st.train)}
+var plural=function(n,a,b){return n+" "+(n===1?a:b)};
+
+/* never open on a test without a result when another one has a score */
+function settle(){var s=start("tpr_oracle");if(s&&get(row(SCH[st.step][0]),"tpr_oracle")===null)st.step=s.i;var r=$("steps").querySelectorAll("input")[st.step];if(r)r.checked=true}
+
+/* ---------- hero ---------- */
+var cv=$("sig"),cx=cv.getContext("2d"),chR=document.createElement("canvas"),chC=document.createElement("canvas");
+var rm=window.matchMedia("(prefers-reduced-motion: reduce)"),paused=false,vis=true,cur=0,goal=0,label=DASH,burst=-1e9,raf=0,last=0;
+var FONT='Bahnschrift,"DIN Condensed","Avenir Next Condensed","Helvetica Neue",Arial,sans-serif';
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var pk=(function(){var r=rng(11),o=[];for(var i=0;i<150;i++)o.push({l:Math.floor(r()*17),x:r(),w:.004+r()*r()*.05,s:.006+r()*.02,h:r()<.16});return o})();
+function size(){var dpr=Math.min(window.devicePixelRatio||1,2),b=cv.getBoundingClientRect(),w=Math.max(1,Math.round(b.width*dpr)),h=Math.max(1,Math.round(b.height*dpr));
+  if(cv.width!==w||cv.height!==h)[cv,chR,chC].forEach(function(c){c.width=w;c.height=h});return dpr}
+function layer(c,text,dim,isR,t){var g=c.getContext("2d"),W=c.width,H=c.height;g.clearRect(0,0,W,H);
+  pk.forEach(function(p){if(p.h&&!isR)return;g.fillStyle=p.h?"#b83a30":dim;var x=((p.x+t*p.s/1000)%1.1-.05)*W;g.fillRect(x,(p.l+.5)/17*H,p.w*W,Math.max(2,H/150))});
+  var fs=H*.98;g.font="700 "+fs+"px "+FONT;var m=g.measureText(label).width;if(m>W*.9){fs*=W*.9/m;g.font="700 "+fs+"px "+FONT}
+  g.textAlign="center";g.textBaseline="alphabetic";g.fillStyle=text;g.fillText(label,W/2,H/2+fs*.355)}
+function draw(now){
+  var dpr=size(),W=cv.width,H=cv.height,still=rm.matches,t=still?0:now;
+  var d=cur,kick=still?0:Math.max(0,1-(now-burst)/480),e=clamp(d+kick*.35);
+  layer(chR,"#ff5648","#3a1c1c",true,t);layer(chC,"#00a7b4","#0a4650",false,t);
+  var win=t%1500,seed=still?5:Math.floor(t/1500)*31+(win<240?1:0)+(kick?(1+Math.floor((now-burst)/240))*7:0);
+  var r=rng(seed+3);cx.globalCompositeOperation="source-over";cx.fillStyle="#040d11";cx.fillRect(0,0,W,H);
+  cx.globalCompositeOperation="lighter";
+  for(var y=0;y<H;){var h=Math.max(2,Math.round((4+r()*r()*H/dpr*.17)*dpr)),a=r(),b=r(),c=r(),q=r();h=Math.min(h,H-y);
+    var dx=a<e*1.1?(b-.5)*2*e*W*.17:0,sp=e*(3+c*17)*dpr;
+    if(q>e*.24){cx.drawImage(chR,0,y,W,h,dx-sp,y,W,h);cx.drawImage(chC,0,y,W,h,dx+sp,y,W,h)}
+    else for(var n=0;n<26;n++){cx.fillStyle=r()<.5?"#8f332b":"#17606b";cx.fillRect(r()*W,y+r()*h,r()*W*.05,dpr)}
+    y+=h}
+  for(var i=0,N=e*260;i<N;i++){cx.fillStyle=r()<.5?"rgba(255,86,72,.65)":"rgba(60,196,216,.6)";cx.fillRect(r()*W,r()*H,(2+r()*22)*dpr,dpr)}
+  cx.globalCompositeOperation="source-over";cx.fillStyle="rgba(4,13,17,.3)";for(var s=0;s<H;s+=4*dpr)cx.fillRect(0,s,W,dpr);
+}
+function loop(now){raf=0;if(now-last>32){last=now;cur+=(goal-cur)*.22;draw(now)}if(vis&&!paused&&!rm.matches)raf=requestAnimationFrame(loop)}
+function kickoff(){if(paused||rm.matches){cur=goal;burst=-1e9;draw(last)}else if(!raf)raf=requestAnimationFrame(loop)}
+$("pause").onclick=function(){paused=!paused;this.textContent=paused?"Play motion":"Pause motion";this.setAttribute("aria-pressed",paused);kickoff()};
+if(window.IntersectionObserver)new IntersectionObserver(function(e){vis=e[e.length-1].isIntersecting;if(vis)kickoff()}).observe(cv);
+if(rm.addEventListener)rm.addEventListener("change",kickoff);
+window.addEventListener("resize",function(){draw(last)});
+
+$("steps").innerHTML=SCH.map(function(x,i){return '<label><input type="radio" name="step" value="'+i+'"'+(i===st.step?" checked":"")+"><span>"+esc(x[1])+"</span><strong></strong></label>"}).join("");
+function hero(){
+  var k="tpr_oracle",s0=start(k),sc=SCH[st.step],r=row(sc[0]),v=get(r,k);
+  goal=v!==null&&s0&&s0.v>0?clamp((s0.v-v)/s0.v):0;
+  label=v===null?"NO DATA":pct(v);burst=performance.now();
+  document.documentElement.style.setProperty("--d",goal.toFixed(3));
+  $("rv").textContent=v===null?"No result":pct(v);
+  var t="<strong>"+esc(sc[1])+".</strong> ";
+  if(v===null)t+="There is no result for this test with "+esc(who(sc[0]==="lab"?BOTH:st.train))+".";
+  else{t+="Attacks found at 0.1% false positives by "+esc(modN(st.model))+", trained on "+esc(setN(r.train_on))+(get(r,k,"sd")!==null?" ("+fsd(get(r,k,"sd"),k)+" over seeds)":"")+". ";
+    if(st.step===s0.i)t+="This is the starting score. The picture breaks up as far as later scores fall below it.";
+    else t+=Math.abs(v-s0.v)<.0005?"Practically equal to the starting score.":gap(v,s0.v,k)+(v<s0.v?" below":" above")+" the starting score."}
+  $("rt").innerHTML=t;
+  [].forEach.call($("steps").querySelectorAll("strong"),function(e,i){e.textContent=pct(get(row(SCH[i][0]),k))});
+  kickoff();
+}
+$("steps").addEventListener("change",function(e){st.step=+e.target.value;hero()});
+(function(){var f=[],kept=DS.reduce(function(a,d){return a+(ok(d.kept)?d.kept:0)},0);
+  if(ok(D.runs))f.push("<b>"+int(D.runs)+"</b> training and test runs");if(ok(D.seeds))f.push("<b>"+int(D.seeds)+"</b> random seeds");
+  if(models.length)f.push("<b>"+models.length+"</b> models");if(kept)f.push("<b>"+int(kept)+"</b> flows after deduplication");
+  $("facts").innerHTML=bad?"No results could be read. Run the report command to fill in this page.":f.map(function(x){return "<span>"+x+"</span>"}).join("")})();
+
+/* ---------- controls ---------- */
+var opts=function(a,f,s){return a.map(function(x){return '<option value="'+esc(x)+'"'+(x===s?" selected":"")+">"+esc(f(x))+"</option>"}).join("")};
+document.querySelectorAll("select[data-c]").forEach(function(s){var c=s.dataset.c;s.innerHTML=opts(c==="train"?trains:models,c==="train"?setN:modN,st[c]);
+  s.disabled=!s.options.length;s.onchange=function(){st[c]=s.value;document.querySelectorAll('select[data-c="'+c+'"]').forEach(function(o){o.value=s.value});settle();hero();collapse();deployed()}});
+function seg(id,name,list,key,fn){$(id).innerHTML=list.map(function(m){return '<label><input type="radio" name="'+name+'" value="'+m[0]+'"'+(m[0]===st[key]?" checked":"")+">"+esc(m[1])+"</label>"}).join("");
+  $(id).addEventListener("change",function(e){st[key]=e.target.value;fn()})}
+
+/* ---------- collapse ---------- */
+var pos=function(v){return (clamp(v)*100).toFixed(2)+"%"};
+function errbar(v,sd){if(v===null||sd===null)return "";var a=clamp(v-sd),b=clamp(v+sd);return b-a<.002?"":'<i class="err" style="left:'+pos(a)+";width:"+pos(b-a)+'"></i>'}
+/* the heading follows the data: only a real fall is called one */
+function f0(w){return w.length?w.reduce(function(a,b){return b.v<a.v?b:a}).v:null}
+function title(w,lo){var a=w.length>1?w[0].v:0,d=a>0?(a-lo)/a:0,h=$("ch");h.textContent=d>=.25?"The collapse":d>=.05?"The drop":"Six tests";h.dataset.t=h.textContent}
+function collapse(){
+  var k=st.metric,M=MET.filter(function(m){return m[0]===k})[0],s0=start(k);$("mnote").textContent=M[2];
+  var have=SCH.map(function(x){var r=row(x[0]);return{x:x,r:r,v:get(r,k),sd:get(r,k,"sd")}}),w=have.filter(function(h){return h.v!==null});
+  title(w,f0(w));if(!w.length){$("csay").textContent="";$("cchart").innerHTML=none("No results for this training dataset, model and metric.");return}
+  var lo=w.reduce(function(a,b){return b.v<a.v?b:a}),f=w[0],t=who()+": "+fmt(f.v,k)+" with \u201c"+f.x[1]+"\u201d";
+  if(w.length>1)t+=lo===f||f.v-lo.v<.0005?". No other test scores noticeably lower.":", and "+fmt(lo.v,k)+" in the lowest-scoring test, \u201c"+lo.x[1]+"\u201d ("+gap(f.v,lo.v,k)+" lower).";else t+=". No other test has a result.";
+  if(lo.x[0]==="lab")t+=" The lab test uses a model trained on both public datasets.";
+  $("csay").textContent=t;
+  $("cchart").innerHTML=have.map(function(h){
+    var others=models.filter(function(m){return m!==st.model}).map(function(m){return[m,get(row(h.x[0],m),k)]}).filter(function(o){return o[1]!==null});
+    var tip=h.x[1]+"\n"+modN(st.model)+": "+fmt(h.v,k)+" "+fsd(h.sd,k)+(h.r&&ok(h.r.arrangements)?"\nMean of "+h.r.arrangements+(h.r.arrangements===1?" arrangement":" arrangements"):"")+(others.length?"\n"+others.map(function(o){return modN(o[0])+": "+fmt(o[1],k)}).join("\n"):"");
+    var b=h.v===null?"":'<i class="fill" style="width:'+pos(h.v)+'"></i>'+(s0&&h.v<s0.v-.001?'<i class="lost" style="left:calc('+pos(h.v)+' + 2px);width:calc('+pos(s0.v-h.v)+' - 2px)"></i>':"")+errbar(h.v,h.sd);
+    return '<div class="row" tabindex="0" role="group" aria-label="'+esc(tip.replace(/\n/g,". "))+'" data-tip="'+esc(tip)+'"><div class="t">'+esc(h.x[1])+"<small>"+esc(h.x[2])+'</small></div><div class="trk">'+b+others.map(function(o){return '<i class="oth" style="left:'+pos(o[1])+'"></i>'}).join("")+'</div><div class="v">'+(h.v===null?'<span class="soft">No result</span>':"<b>"+fmt(h.v,k)+"</b><small>"+fsd(h.sd,k)+"</small>")+"</div></div>"}).join("")+
+   '<div class="row ax"><span></span><div class="axis">'+[0,.25,.5,.75,1].map(function(x){return "<span>"+(isPct(k)?x*100+"%":x)+"</span>"}).join("")+'</div><span></span></div>'+
+   '<p class="key"><span><i class="k-bar"></i>'+esc(modN(st.model))+'</span>'+(s0&&w.some(function(h){return h.v<s0.v-.001})?'<span><i class="k-lost"></i>Lost against the starting score</span>':"")+'<span><i class="k-err"></i>± standard deviation over seeds</span><span><i class="k-oth"></i>The other models</span></p>';
+}
+
+/* ---------- heatmap ---------- */
+function ramp(v){var s=[[16,38,47],[28,90,105],[47,157,176],[165,236,244]],p=clamp(v)*3,i=Math.min(2,Math.floor(p)),f=p-i;
+  return s[i].map(function(a,j){return Math.round(a+(s[i+1][j]-a)*f)})}
+function heat(){
+  var k=st.heat,R=A.filter(function(r){return r.scheme==="leave_one_family_out"});
+  $("hnote").textContent=k==="auc"?"Darker cells mean the model ranks that attack less clearly above benign flows.":"Darker cells mean the model finds less of that attack."+(k==="tpr_deployed"?" The false-positive rate behind each cell is in the table at the end of the page.":"");
+  if(!R.some(function(r){return get(r,k)!==null})){$("hsay").textContent="";$("heat").innerHTML=none("No results with a hidden attack are available.");return}
+  var ms=models.filter(function(m){return R.some(function(r){return r.model===m})}),low=0,tot=0,h="";
+  uniq(R.map(function(r){return r.train_on})).sort().forEach(function(t){
+    h+='<tr class="grp"><th class="l" scope="colgroup" colspan="'+(ms.length+1)+'">'+esc(setN(t))+"</th></tr>";
+    var fam=uniq(R.filter(function(r){return r.train_on===t}).map(function(r){return r.held_out})).map(function(f){
+      var c=ms.map(function(m){return R.filter(function(r){return r.train_on===t&&r.held_out===f&&r.model===m})[0]||null}),v=c.map(function(r){return get(r,k)}),g=v.filter(ok);
+      return{f:f,c:c,v:v,best:g.length?Math.max.apply(null,g):null}});
+    fam.sort(function(a,b){return (b.best===null?-1:b.best)-(a.best===null?-1:a.best)});
+    fam.forEach(function(x){if(x.best!==null){tot++;if(x.best<.5)low++}
+      h+='<tr><th class="l" scope="row">'+esc(nice(x.f))+"</th>"+x.v.map(function(v,i){if(v===null)return '<td class="soft" style="background:var(--panel)">'+DASH+"</td>";var c=ramp(v),lum=c.reduce(function(s,q,j){q/=255;return s+[.2126,.7152,.0722][j]*(q<=.04045?q/12.92:Math.pow((q+.055)/1.055,2.4))},0);
+        return '<td style="background:rgb('+c+");color:"+(lum>.179?"#000":"#fff")+'" data-tip="'+esc(nice(x.f)+", "+setN(t)+"\n"+modN(ms[i])+": "+fmt(v,k)+" "+fsd(get(x.c[i],k,"sd"),k)+(k==="tpr_deployed"?"\nReal false-positive rate: "+pct(get(x.c[i],"fpr_deployed")):""))+'">'+fmt(v,k)+"</td>"}).join("")+"</tr>"})});
+  $("hsay").textContent=k==="auc"?(low?low+" of "+tot+" hidden attacks "+(low===1?"stays":"stay")+" below 0.5, worse than guessing, for every model.":"No hidden attack is ranked worse than guessing by every model ("+plural(tot,"attack","attacks")+" tested)."):
+    (low===0?"Every hidden attack is found at least half of the time by at least one model ("+plural(tot,"attack","attacks")+" tested).":low+" of "+tot+" hidden attacks "+(low===1?"is":"are")+" missed more often than found by every model.");
+  $("heat").innerHTML='<div class="scroll" tabindex="0" role="region" aria-label="Unseen attacks by model"><table class="heat"><thead><tr><th class="l" scope="col">Hidden attack</th>'+ms.map(function(m){return '<th scope="col" style="text-align:center">'+esc(m==="mlp"?"MLP":modN(m))+"</th>"}).join("")+"</tr></thead><tbody>"+h+'</tbody></table></div><p class="key"><span>'+(k==="auc"?"0":"0%")+' <i class="ramp"></i> '+(k==="auc"?"1":"100%")+"</span><span>Rows sorted by the best model</span></p>";
+}
+
+/* ---------- deployed ---------- */
+var LO=-5,lp=function(v){return v<=0?0:clamp((Math.log(v)/Math.LN10-LO)/-LO)};
+function deployed(){
+  var R=SCH.map(function(x){var r=row(x[0]);return{x:x,t:get(r,"tpr_deployed"),ts:get(r,"tpr_deployed","sd"),f:get(r,"fpr_deployed"),fs:get(r,"fpr_deployed","sd")}}),w=R.filter(function(r){return r.f!==null});
+  if(!w.length&&!R.some(function(r){return r.t!==null})){$("dsay").textContent="";$("dchart").innerHTML=none("No carried-over threshold results for this training dataset and model.");return}
+  if(w.length){var o=w.filter(function(r){return r.f>.002}),m=w.reduce(function(a,b){return b.f>a.f?b:a});
+    $("dsay").textContent=who()+": the false-positive rate is more than twice the 0.1% target in "+o.length+" of "+plural(w.length,"test","tests")+". The highest is "+pct(m.f)+" (\u201c"+m.x[1]+"\u201d), about "+int(m.f*1e5)+" false alarms per 100,000 benign flows."+(m.x[0]==="lab"?" The lab test uses a model trained on both public datasets.":"")}
+  else $("dsay").textContent="No false-positive rates are available.";
+  var tk=[-4,-3,-2,-1].map(function(e){return '<i class="'+(e===-3?"tgt":"tick")+'" style="left:'+pos(lp(Math.pow(10,e)))+'"></i>'}).join("");
+  $("dchart").innerHTML='<div class="row dual ax" style="padding-bottom:8px"><span></span><strong>Attacks found</strong><strong>Real false-positive rate</strong></div>'+R.map(function(r){
+    var over=r.f>.002,x=r.f===null?"":r.f/.001;
+    return '<div class="row dual"><div class="t">'+esc(r.x[1])+'</div><div><div class="cellv"><b>'+(r.t===null?"No result":pct(r.t))+'</b><span class="soft">'+fsd(r.ts,"tpr")+'</span></div><div class="trk">'+(r.t===null?"":'<i class="fill" style="width:'+pos(r.t)+'"></i>'+errbar(r.t,r.ts))+'</div></div><div><div class="cellv"><b>'+(r.f===null?"No result":pct(r.f))+" false positives"+'</b><span class="soft" style="flex:1">'+(r.fs===null?"":(r.fs>0&&r.fs<5e-5?"\u00b1 <0.01":"\u00b1 "+(r.fs*100).toFixed(r.fs<.01?2:1)))+'</span><span class="soft">'+(r.f===null?"":x<.95||x>=1.05?(x>=10?int(x):x.toFixed(1))+" × target":"on target")+'</span></div><div class="trk log">'+tk+(r.f===null?"":'<i class="dot'+(over?" over":"")+'" style="left:'+pos(lp(r.f))+'"></i>')+"</div></div></div>"}).join("")+
+  '<div class="row dual ax"><span></span><div class="axis"><span>0%</span><span>50%</span><span>100%</span></div><div class="axis" style="position:relative;height:1.5em">'+[-3,-2,-1].map(function(e){return '<span style="position:absolute;transform:translateX(-50%);left:'+pos(lp(Math.pow(10,e)))+'">'+Math.pow(10,e+2).toFixed(e<-2?1:0)+"%</span>"}).join("")+'</div></div>'+
+  '<p class="key"><span><i class="k-err" style="width:2px!important;height:16px!important"></i>0.1% target, on a scale where each line is ten times the one before</span><span>± standard deviation over seeds, in percentage points</span><span><i style="width:12px;background:var(--cy);border-radius:50%"></i>Up to twice the target</span><span><i style="width:10px;height:10px;background:var(--red);transform:rotate(45deg)"></i>More than twice the target</span></p>';
+}
+
+/* ---------- data ---------- */
+function data(){
+  $("ds").innerHTML=!DS.length?none("No dataset counts are available."):'<div class="scroll" tabindex="0" role="region" aria-label="Dataset sizes"><table><thead><tr><th class="l" scope="col">Dataset</th><th scope="col">Flows before</th><th scope="col">Exact duplicates</th><th scope="col">Flows kept</th><th scope="col">Attempted attacks<small>counted as benign</small></th></tr></thead><tbody>'+DS.map(function(d){return '<tr><th class="l" scope="row">'+esc(setN(d.name))+"</th><td>"+int(d.raw)+"</td><td>"+pct(d.duplicate_share)+"</td><td>"+int(d.kept)+"</td><td>"+int(d.attempted)+"</td></tr>"}).join("")+"</tbody></table></div>"+
+   DS.map(function(d){var p=d.per_attack||{},ks=Object.keys(p).sort(function(a,b){return p[b]-p[a]});return ks.length?"<details><summary>"+esc(setN(d.name))+": flows per attack ("+ks.length+')</summary><div class="scroll" tabindex="0" role="region" aria-label="Flows per attack"><table style="width:auto"><tbody>'+ks.map(function(a){return '<tr><th class="l" scope="row">'+esc(nice(a))+"</th><td>"+int(p[a])+"</td></tr>"}).join("")+"</tbody></table></div></details>":""}).join("");
+  var c=LC.map(function(r){return{r:r,q:ok(r.authors)&&ok(r.ours)&&r.authors>0?r.ours/r.authors:null}}),w=c.filter(function(x){return x.q!==null});
+  if(!LC.length){$("lab").innerHTML=none("No label comparison is available.");return}
+  var far=w.length?w.reduce(function(a,b){var z=function(q){return q>0?Math.abs(Math.log(q)):99};return z(b.q)>z(a.q)?b:a}):null;
+  $("lsay").textContent=w.length?w.filter(function(x){return Math.abs(x.q-1)<=.05}).length+" of "+plural(w.length,"attack type","attack types")+(w.length===1?" is":" are")+" within 5% of the authors' count."+(far.q===1?" Every count is identical.":" The largest relative difference is "+nice(far.r.attack)+": "+int(far.r.ours)+" flows here against "+int(far.r.authors)+"."):"The counts cannot be compared.";
+  $("lab").innerHTML='<div class="scroll" tabindex="0" role="region" aria-label="Label check"><table><thead><tr><th class="l" scope="col">Attack</th><th scope="col">Authors</th><th scope="col">This project</th><th scope="col">Difference</th><th scope="col" style="width:215px">Fewer <span aria-hidden="true">|</span> more</th></tr></thead><tbody>'+c.map(function(x){var q=x.q,d=q===null?0:Math.max(-1,Math.min(1,q-1)),W=Math.abs(d)*50;
+    return '<tr><th class="l" scope="row">'+esc(nice(x.r.attack))+"</th><td>"+int(x.r.authors)+"</td><td>"+int(x.r.ours)+"</td><td>"+(q===null?DASH:(Math.abs(q-1)<5e-4?"":q>1?"+":"\u2212")+Math.abs((q-1)*100).toFixed(1)+"%")+'</td><td><div class="div" aria-hidden="true"><i style="width:'+W+"%;left:"+(d<0?50-W:50)+"%;background:var("+(d<0?"--red":"--cy")+')"></i></div></td></tr>'}).join("")+'</tbody></table></div><p class="key"><span>Bars show the difference from the authors\u2019 count and stop at \u2212100% and +100%.</span></p><p class="soft" style="margin-top:14px">Slow attacks can come out higher because NFStream cuts a slow connection into several flows when it pauses longer than the idle timeout.</p>';
+}
+
+/* ---------- llm ---------- */
+function llmN(m){m=String(m==null?DASH:m);order.forEach(function(k){if(m.indexOf(k)===0)m=(k==="mlp"?"MLP":MOD[k])+m.slice(k.length)});return m}
+function llm(){
+  if(!L.length){$("llmbox").innerHTML=none("The LLM comparison has not been run, or its results are not in this report.");return}
+  var isL=function(r){return ok(r.tokens_per_flow)&&r.tokens_per_flow>0},sec=function(s){return !ok(s)?DASH:s===0?"0 s":s>=1?s.toFixed(1)+" s":s>=1e-3?(s*1e3).toFixed(s>=.1?0:1)+" ms":(s*1e6).toFixed(s<1e-6?2:s<1e-5?1:0)+" µs"};
+  var a=L.filter(function(r){return isL(r)&&ok(r.seconds_per_flow)}),b=L.filter(function(r){return !isL(r)&&r.seconds_per_flow>0}),t="";
+  if(a.length){var m=a.reduce(function(s,r){return s+r.seconds_per_flow},0)/a.length;t="The LLM takes "+sec(m)+" per flow on average";
+    if(b.length){var sl=Math.max.apply(null,b.map(function(r){return r.seconds_per_flow}));t+=". The slowest tree setup takes "+sec(sl)+(m/sl>=1.5?", so the LLM needs about "+int(m/sl)+" times as long":"")}t+="."}
+  var splits=uniq(L.map(function(r){return r.split}));
+  splits.forEach(function(s){var best=function(z){z=z.filter(function(r){return r.split===s&&ok(r.balanced_f1)});return z.length?Math.max.apply(null,z.map(function(r){return r.balanced_f1})):null},x=best(L.filter(isL)),y=best(L.filter(function(r){return !isL(r)}));
+    if(x!==null&&y!==null)t+=" "+(SCH.some(function(q){return q[0]===s})?schN(s):nice(s))+": balanced macro-F1 "+x.toFixed(3)+" for the LLM, "+y.toFixed(3)+" for the best tree."});
+  var iv=function(r,k){var v=r[k],l=r[k+"_low"],h=r[k+"_high"];if(!ok(v))return "<td>"+DASH+"</td>";var g=ok(l)&&ok(h);
+    return "<td>"+pct(v)+(g?"<small>"+pct(l)+" to "+pct(h)+"</small>":"")+'<div class="iv" aria-hidden="true">'+(g?'<i style="left:'+pos(l)+";width:"+pos(h-l)+'"></i>':"")+'<u style="left:'+pos(v)+'"></u></div></td>'};
+  $("llmbox").innerHTML=(t?'<p class="say">'+esc(t.trim())+"</p>":"")+splits.map(function(s){return "<h3>"+esc(SCH.some(function(q){return q[0]===s})?schN(s):nice(s))+'</h3><div class="scroll" tabindex="0" role="region" aria-label="LLM comparison"><table><thead><tr><th class="l" scope="col">Model</th><th scope="col">Attacks found</th><th scope="col">False alarms</th><th scope="col">Balanced F1</th><th scope="col">ROC AUC</th><th scope="col">Time per flow</th><th scope="col">Tokens per flow</th><th scope="col">Flows</th><th scope="col">Unreadable answers</th></tr></thead><tbody>'+
+    L.filter(function(r){return r.split===s}).map(function(r){return '<tr><th class="l" scope="row">'+esc(llmN(r.model))+"</th>"+iv(r,"detected")+iv(r,"false_alarms")+"<td>"+fmt(r.balanced_f1,"f")+"</td><td>"+fmt(r.auc,"f")+"</td><td>"+sec(r.seconds_per_flow)+"</td><td>"+(isL(r)?int(r.tokens_per_flow):DASH)+"</td><td>"+int(r.flows)+"</td><td>"+int(r.unparsable)+"</td></tr>"}).join("")+"</tbody></table></div>"}).join("")+'<p class="key"><span>Dots show the measured share and lines its interval, on a scale from 0 to 100%.</span></p>';
+}
+
+/* ---------- all arrangements ---------- */
+var COL=[["scheme","Test",schN],["train_on","Trained on",setN],["test_on","Tested on",setN],["held_out","Hidden attack",function(x){return x?nice(x):DASH}],["model","Model",function(m){return m==="mlp"?"MLP":modN(m)}],["tpr_oracle","Detection, ideal"],["tpr_deployed","Detection, carried over"],["fpr_deployed","Real false-positive rate"],["auc","ROC AUC"],["balanced_f1","Balanced F1"],["macro_f1","Plain macro-F1"],["attack_recall","Attack recall"],["runs","Runs"]];
+var so={k:"scheme",dir:1},fi={q:"",scheme:"",train_on:"",model:""};
+function table(){
+  if(!A.length){$("filters").hidden=true;$("atable").innerHTML=none("No arrangements are available.");return}
+  var txt=function(r){return COL.slice(0,5).map(function(c){return c[2](r[c[0]])}).join(" ").toLowerCase()};
+  var R=A.filter(function(r){return ["scheme","train_on","model"].every(function(k){return !fi[k]||r[k]===fi[k]})&&(!fi.q||fi.q.toLowerCase().split(/\s+/).every(function(w){return txt(r).indexOf(w)>=0}))});
+  var c=COL.filter(function(c){return c[0]===so.k})[0],val=function(r){return so.k==="scheme"?SCH.map(function(x){return x[0]}).indexOf(r.scheme):c[2]?c[2](r[so.k]):so.k==="runs"?r.runs:get(r,so.k)};
+  R=R.slice().sort(function(a,b){var x=val(a),y=val(b);if(x==null||y==null)return (x==null)-(y==null);return (typeof x==="string"?x.localeCompare(y):x-y)*so.dir});
+  $("acount").textContent=R.length+" of "+A.length+" arrangements shown. Small numbers are ± standard deviation over seeds.";
+  var body=R.map(function(r){return "<tr>"+COL.map(function(c){var k=c[0];if(c[2])return '<td class="l">'+esc(c[2](r[k]))+"</td>";if(k==="runs")return "<td>"+int(r.runs)+"</td>";var v=get(r,k);return "<td>"+fmt(v,k)+(v===null?"":"<small>"+fsd(get(r,k,"sd"),k)+"</small>")+"</td>"}).join("")+"</tr>"}).join("")||'<tr><td class="l" colspan="'+COL.length+'">No arrangement matches these filters.</td></tr>';
+  if(!$("atb")){$("atable").innerHTML='<div class="scroll big" tabindex="0" role="region" aria-label="All arrangements"><table><thead><tr>'+COL.map(function(c){return '<th scope="col" class="'+(c[2]?"l":"")+'" data-k="'+c[0]+'"><button type="button">'+esc(c[1])+' <span aria-hidden="true"></span></button></th>'}).join("")+'</tr></thead><tbody id="atb"></tbody></table></div>';
+    $("atable").querySelector("thead").addEventListener("click",function(e){var h=e.target.closest("th");if(!h)return;var k=h.dataset.k;if(so.k===k)so.dir*=-1;else so={k:k,dir:COL.filter(function(c){return c[0]===k})[0][2]?1:-1};table()})}
+  $("atb").innerHTML=body;
+  $("atable").querySelectorAll("thead th").forEach(function(h){var on=h.dataset.k===so.k;h.setAttribute("aria-sort",on?(so.dir>0?"ascending":"descending"):"none");h.querySelector("span").textContent=on?(so.dir>0?"\u2191":"\u2193"):""});
+}
+$("filters").innerHTML='<label>Search<input type="search" data-f="q" placeholder="e.g. hulk xgboost"></label>'+[["scheme","Test",schN],["train_on","Trained on",setN],["model","Model",modN]].map(function(f){return "<label>"+f[1]+'<select data-f="'+f[0]+'"><option value="">All</option>'+opts(uniq(A.map(function(r){return r[f[0]]})),f[2])+"</select></label>"}).join("");
+$("filters").addEventListener("input",function(e){fi[e.target.dataset.f]=e.target.value.trim();table()});
+
+/* ---------- tooltip, headings, start ---------- */
+var tip=$("tip");
+function show(el,x,y){tip.textContent=el.dataset.tip;tip.hidden=false;var b=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(x+14,innerWidth-b.width-8))+"px";tip.style.top=(y+18+b.height>innerHeight?Math.max(8,y-b.height-12):y+18)+"px"}
+["pointermove","pointerdown"].forEach(function(n){document.addEventListener(n,function(e){var t=e.target.closest&&e.target.closest("[data-tip]");if(t)show(t,e.clientX,e.clientY);else tip.hidden=true})});
+document.addEventListener("focusin",function(e){if(e.target.dataset&&e.target.dataset.tip&&e.target.matches(":focus-visible")){var b=e.target.getBoundingClientRect();show(e.target,b.left+b.width/2,b.bottom-14)}else tip.hidden=true});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")tip.hidden=true});
+/* a scroll moves the tip along with a keyboard-focused row, and hides one opened by pointer */
+function focusTip(){var a=document.activeElement;if(tip.hidden||!a||!a.dataset||!a.dataset.tip||a.dataset.tip!==tip.textContent){tip.hidden=true;return}var b=a.getBoundingClientRect();show(a,b.left+b.width/2,b.bottom-14)}
+window.addEventListener("scroll",focusTip,{passive:true});
+document.querySelectorAll("h2").forEach(function(h){h.dataset.t=h.textContent});
+if(window.IntersectionObserver){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("hit");io.unobserve(e.target)}})},{rootMargin:"0px 0px -20% 0px"});document.querySelectorAll("h2").forEach(function(h){io.observe(h)})}
+seg("metrics","metric",MET,"metric",collapse);
+seg("hmetrics","hmetric",MET.slice(0,3),"heat",heat);
+var g=D.generated&&new Date(D.generated);
+$("foot").textContent=(g&&!isNaN(g)?"Results generated "+g.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})+". ":"")+"All scores and counts on this page come from the results file or are calculated from it.";
+[settle,hero,collapse,heat,deployed,data,llm,table].forEach(function(f){try{f()}catch(e){if(window.console)console.error(e)}});
+})();
+</script>
+</body>
+</html>

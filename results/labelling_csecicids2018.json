@@ -1,7 +1,7 @@
 {
  "dataset": "csecicids2018",
  "raw": 2712443,
- "kept": 812169,
+ "kept": 812205,
  "attempted": 307584,
  "per_attack": {
   "DDoS-HOIC": 1082293,
@@ -11,9 +11,9 @@
   "DoS Hulk": 60893,
   "DoS GoldenEye": 23467,
   "DoS Slowloris": 11074,
+  "Infiltration - Communication Victim Attacker": 381,
   "Web Attack - Brute Force": 131,
   "Web Attack - XSS": 113,
-  "Infiltration - Communication Victim Attacker": 75,
   "Infiltration - Dropbox Download": 57,
   "Web Attack - SQL Injection": 39
  }

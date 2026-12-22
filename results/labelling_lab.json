@@ -1,14 +1,14 @@
 {
  "dataset": "lab",
- "raw": 13577,
- "kept": 10285,
+ "raw": 10587,
+ "kept": 7295,
  "attempted": 0,
  "per_attack": {
-  "Lab HTTP Flood": 4690,
   "Lab Port Scan": 3310,
-  "Lab Web Attack": 1485,
-  "Lab DoS Slowloris": 96,
-  "Lab FTP Brute Force": 24,
+  "Lab HTTP Flood": 3271,
+  "Lab Web Attack": 1157,
+  "Lab DoS Slowloris": 150,
+  "Lab FTP Brute Force": 20,
   "Lab SSH Brute Force": 9
  }
 }

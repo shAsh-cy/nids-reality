@@ -1,7 +1,8 @@
 # 5. NFStream 6.6.0, 60 s idle timeout, payload accounting, corrected labels
 **Decision.** Idle timeout 60 s, active timeout 1800 s, payload-only byte counts, no payload inspection.
 Labels follow the corrected logic of Liu, Engelen et al. (CNS 2022), rewritten as YAML rules.
-Attack flows that carried no malicious payload ("attempted") count as benign, as those authors recommend.
+Attack flows that carried no malicious payload ("attempted") count as benign. The authors advise this when in doubt and leave the choice to the researcher.
+Rules match a flow in both directions, because NFStream sometimes takes the server as the source.
 
 **Why 60 s and not the default 120 s.** NFStream does not end a flow at TCP FIN. DoS Hulk reuses source ports,
 so at 120 s about 12 connections were glued into each flow. CIC-IDS2017 DoS Hulk flows (authors: 158,468):

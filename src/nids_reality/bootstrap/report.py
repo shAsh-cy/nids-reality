@@ -28,13 +28,13 @@ def write_report(results: Sequence[EvaluationResult], root: Path) -> list[Path]:
     out = root / "results"
     llm = _load(out / "llm_comparison.json")
     data = _dashboard_data(results, out, llm)
-    text = json.dumps(data)
+    text = json.dumps(data, allow_nan=False).replace("<", "\\u003c")
     page = (root / "dashboard" / "template.html").read_text()
     return [
         *_tables(results, llm, out / "tables"),
         *_figures(results, out / "figures"),
         _write(out / "dashboard.json", json.dumps(data, indent=1)),
-        _write(out / "dashboard.html", page.replace(_TOKEN, text.replace("</", "<\\/"))),
+        _write(out / "dashboard.html", page.replace(_TOKEN, text)),
     ]
 
 
@@ -58,7 +58,8 @@ def _figures(results: Sequence[EvaluationResult], out: Path) -> list[Path]:
     scheme = SplitScheme.LEAVE_ONE_FAMILY_OUT.value
     cells = reporting.by_arrangement([r for r in results if r.key.scheme == scheme], "tpr_oracle")
     rows, models = sorted({k[1] for k in cells}), sorted({k[2] for k in cells})
-    values = np.array([[cells[scheme, r, m].mean for m in models] for r in rows])
+    missing = reporting.Summary(float("nan"), 0.0, 0)  # an interrupted study has gaps
+    values = np.array([[cells.get((scheme, r, m), missing).mean for m in models] for r in rows])
     return [*written, heatmap(rows, models, values, out / "unseen_families.png")]
 
 
