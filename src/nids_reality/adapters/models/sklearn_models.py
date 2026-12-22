@@ -12,7 +12,7 @@ from nids_reality.domain.evaluation import Scores
 from nids_reality.domain.samples import Samples
 from nids_reality.ports.model import Detector
 
-_JOBS = -1
+_JOBS = 4  # all 16 threads oversubscribe hybrid CPUs: XGBoost ran 8x slower
 
 
 class ProbabilisticDetector:
@@ -83,4 +83,6 @@ def make_random_forest(seed: int, **options: Any) -> Detector:  # noqa: ANN401
 
 def make_xgboost(seed: int, **options: Any) -> Detector:  # noqa: ANN401
     """Build gradient-boosted trees."""
-    return ProbabilisticDetector(XGBClassifier(random_state=seed, tree_method="hist", **options))
+    return ProbabilisticDetector(
+        XGBClassifier(random_state=seed, n_jobs=_JOBS, tree_method="hist", **options)
+    )

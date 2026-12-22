@@ -10,6 +10,7 @@ from nids_reality.domain.samples import Samples
 
 _BATCH = 2048
 _LEARNING_RATE = 1e-3
+_THREADS = 4
 
 
 def _squash(x: FloatArray) -> FloatArray:
@@ -27,6 +28,7 @@ class MlpDetector:
 
     def fit(self, train: Samples) -> None:
         """Train with Adam on a class-balanced loss."""
+        torch.set_num_threads(_THREADS)
         torch.manual_seed(self._seed)
         squashed = _squash(train.x)
         self._mean, self._scale = squashed.mean(axis=0), squashed.std(axis=0) + 1e-6
