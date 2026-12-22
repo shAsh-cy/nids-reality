@@ -5,6 +5,7 @@ import zipfile
 
 import pytest
 
+from nids_reality.adapters.exporters.capture_repair import RepairingExporter, repair
 from nids_reality.adapters.exporters.nfstream_exporter import NFStreamExporter, NFStreamSettings
 from nids_reality.adapters.sources import hashed_file_source, zip_member_source
 from nids_reality.adapters.sources.hashed_file_source import HashedFileSource
@@ -46,6 +47,23 @@ def test_header_only_capture_gives_identical_flows(tmp_path):
     assert a.equals(b)
     assert a["src2dst_bytes"].tolist() == [1210]
     assert a["dst2src_bytes"].tolist() == [900]
+
+
+def test_repair_restores_lengths_and_drops_repeats(tmp_path):
+    """Regression: NFStream silently drops packets whose IPv4 length is zero."""
+    packet = bytearray(udp_packet(1200))
+    packet[16:18] = b"\0\0"
+    record = struct.pack("<IIII", 1500000000, 7, len(packet), len(packet)) + bytes(packet)
+    late = struct.pack("<IIII", 1500000001, 7, len(packet), len(packet)) + bytes(packet)
+    source = tmp_path / "s.pcap"
+    source.write_bytes(pcap_bytes()[:24] + record + record + late)
+    stats = repair(source, tmp_path / "t.pcap")
+    assert (stats.packets, stats.duplicates, stats.restored) == (3, 1, 2)
+    capture, inner = Capture("toy", "1", "x", "x"), NFStreamExporter(NFStreamSettings(), meters=1)
+    assert len(inner.export(capture, source)) == 0
+    flows = RepairingExporter(inner).export(capture, source).frame
+    assert flows["src2dst_bytes"].tolist() == [2400]
+    assert not (tmp_path / "s.repaired").exists()
 
 
 @needs_tools
@@ -91,6 +109,22 @@ def test_zip_member_is_read_without_downloading_the_archive(tmp_path, monkeypatc
         list(zip_member_source.inflate_member("u", info))
     with pytest.raises(DomainError):
         ZipMemberSource("toy", {"d1": ("u", ["9.9.9.9"])}, tmp_path).captures()
+
+
+@needs_tools
+def test_corrupt_capture_reports_the_reason(tmp_path):
+    bad = pcap_bytes()[:24] + struct.pack("<IIII", 0, 0, 2**32 - 9, 2**32 - 9)
+    with pytest.raises(RuntimeError, match="bigger than maximum"):
+        write_header_only([bad, *[b"0" * (1 << 20)] * 4], tmp_path / "bad.pcap")
+    assert not (tmp_path / "bad.pcap").exists()
+
+
+def test_skipped_members_are_not_offered(tmp_path, monkeypatch):
+    members = {"cap-10.0.0.1 part 1": None, "cap-10.0.0.1 part 2": None}
+    monkeypatch.setattr(zip_member_source, "directory", lambda url: members)
+    archives = {"d1": ("u", ["10.0.0.1"])}
+    source = ZipMemberSource("toy", archives, tmp_path, {("d1", "cap-10.0.0.1 part 1")})
+    assert [c.name for c in source.captures()] == ["cap-10.0.0.1 part 2"]
 
 
 def test_host_matching_does_not_confuse_prefixes():

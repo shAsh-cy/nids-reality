@@ -12,7 +12,7 @@ class BehaviouralFeatureSelector:
 
     def select(self, flows: LabelledFlowTable) -> Samples:
         """Return model-ready samples."""
-        return Samples(flows.matrix(FEATURES), flows.families, FEATURES)
+        return Samples(flows.matrix(FEATURES), flows.families, FEATURES, flows.origins)
 
 
 class RepositorySampleSource:

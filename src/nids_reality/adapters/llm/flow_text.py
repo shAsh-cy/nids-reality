@@ -1,9 +1,24 @@
 """Turns a feature vector into one compact line of text."""
 
+import numpy as np
+
 from nids_reality.domain.samples import Samples
 
 _PROTOCOLS = {1: "ICMP", 6: "TCP", 17: "UDP"}
 _FLAGS = ("syn", "ack", "psh", "rst", "fin")
+
+VISIBLE = (
+    "protocol", "bidirectional_duration_ms", "src2dst_packets", "src2dst_bytes",
+    "dst2src_packets", "dst2src_bytes", "bidirectional_mean_ps", "bidirectional_max_ps",
+    "bidirectional_mean_piat_ms", *(f"bidirectional_{n}_packets" for n in _FLAGS),
+)  # fmt: skip
+
+
+def visible_only(samples: Samples) -> Samples:
+    """Keep exactly the values, rounded as printed, that ``describe`` shows."""
+    columns = [samples.feature_names.index(name) for name in VISIBLE]
+    x = np.round(samples.x[:, columns])
+    return Samples(x, samples.families, VISIBLE, samples.origins)
 
 
 def describe(samples: Samples, row: int) -> str:

@@ -101,8 +101,9 @@ class LeaveOneFamilyOut:
 
     def _split(self, name: str, samples: Samples, family: str, seed: int) -> Split:
         rng = np.random.default_rng(seed)
+        related = samples.origins == family  # harmless attempts of the same tool leak it too
         hidden = samples.families == family
-        train, validation, rest = partition(samples.take(~hidden), _FRACTIONS, rng)
+        train, validation, rest = partition(samples.take(~related), _FRACTIONS, rng)
         test = Samples.concat([rest.take(~rest.y), samples.take(hidden)])
         scheme = SplitScheme.LEAVE_ONE_FAMILY_OUT
         return self._limits.split(scheme, (name, name), (train, validation, test), rng, family)

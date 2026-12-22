@@ -14,14 +14,20 @@ from nids_reality.domain.taxonomy import AttackFamily
 
 @dataclass(frozen=True)
 class Samples:
-    """A feature matrix aligned with attack families."""
+    """A feature matrix aligned with attack families.
+
+    ``origins`` names the family of the tool that caused a flow, even when the attempt was
+    harmless and the flow therefore counts as benign.
+    """
 
     x: FloatArray
     families: npt.NDArray[np.str_]
     feature_names: tuple[str, ...]
+    origins: npt.NDArray[np.str_]
 
     def __post_init__(self) -> None:
-        if self.x.shape != (len(self.families), len(self.feature_names)):
+        aligned = len(self.origins) == len(self.families)
+        if not aligned or self.x.shape != (len(self.families), len(self.feature_names)):
             raise DomainError("matrix, families and feature names are not aligned")
 
     def __len__(self) -> int:
@@ -34,7 +40,7 @@ class Samples:
 
     def take(self, rows: BoolArray | IntArray) -> "Samples":
         """Return the selected rows."""
-        return Samples(self.x[rows], self.families[rows], self.feature_names)
+        return Samples(self.x[rows], self.families[rows], self.feature_names, self.origins[rows])
 
     @classmethod
     def concat(cls, parts: Sequence["Samples"]) -> "Samples":
@@ -42,7 +48,9 @@ class Samples:
         if len({p.feature_names for p in parts}) != 1:
             raise DomainError("cannot stack samples with different features")
         x = np.concatenate([p.x for p in parts])
-        return cls(x, np.concatenate([p.families for p in parts]), parts[0].feature_names)
+        families = np.concatenate([p.families for p in parts])
+        origins = np.concatenate([p.origins for p in parts])
+        return cls(x, families, parts[0].feature_names, origins)
 
 
 class SplitScheme(StrEnum):
@@ -72,7 +80,7 @@ class Split:
         for part in (self.train, self.validation, self.test):
             if not (part.y.any() and (~part.y).any()):
                 raise DomainError(f"{self.name}: every part needs benign and attack flows")
-        if self.held_out and self.held_out in {*self.train.families, *self.validation.families}:
+        if self.held_out and self.held_out in {*self.train.origins, *self.validation.origins}:
             raise DomainError(f"{self.name}: the held-out family leaked into training")
 
     @property

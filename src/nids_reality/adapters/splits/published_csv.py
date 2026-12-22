@@ -41,7 +41,7 @@ def _samples(frame: pd.DataFrame) -> Samples:
     frame = frame.replace([np.inf, -np.inf], np.nan).dropna()
     names = tuple(c for c in frame.columns if c != "Label")
     families = frame["Label"].map(_family).to_numpy(dtype=str)
-    return Samples(frame[list(names)].to_numpy(np.float32), families, names)
+    return Samples(frame[list(names)].to_numpy(np.float32), families, names, families)
 
 
 def _family(label: str) -> str:

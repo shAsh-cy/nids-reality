@@ -27,6 +27,15 @@ class Usage:
             self.unparsable + other.unparsable,
         )
 
+    def __sub__(self, other: "Usage") -> "Usage":
+        return Usage(
+            self.flows - other.flows,
+            self.prompt_tokens - other.prompt_tokens,
+            self.output_tokens - other.output_tokens,
+            self.seconds - other.seconds,
+            self.unparsable - other.unparsable,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Proportion:
@@ -59,7 +68,8 @@ class ComparisonRow:
 
     split: str
     model: str
-    macro_f1: float
+    auc: float
+    balanced_f1: float
     detected: Proportion
     false_alarms: Proportion
     usage: Usage

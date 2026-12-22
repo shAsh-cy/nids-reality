@@ -23,7 +23,9 @@ def make_labelled(families, **overrides):
     rows = len(families)
     overrides.setdefault("src2dst_bytes", np.arange(rows, dtype=np.float32))
     frame = make_frame(rows, **overrides)
-    return LabelledFlowTable(frame.assign(family=families, attack="", attempted=False))
+    return LabelledFlowTable(
+        frame.assign(family=families, attack="", attempted=False, origin=families)
+    )
 
 
 def make_samples(counts, shift=5.0, seed=0, features=4):
@@ -32,7 +34,7 @@ def make_samples(counts, shift=5.0, seed=0, features=4):
     x = rng.normal(size=(len(families), features)) + shift * (families != "benign")[:, None]
     order = rng.permutation(len(families))
     names = tuple(f"f{i}" for i in range(features))
-    return Samples(x[order].astype(np.float32), families[order], names)
+    return Samples(x[order].astype(np.float32), families[order], names, families[order])
 
 
 @pytest.fixture

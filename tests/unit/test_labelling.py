@@ -46,6 +46,20 @@ def test_protocol_must_match(flows):
     assert not rule(protocol=17).matches(flows.frame).any()
 
 
+def test_rules_also_match_flows_seen_from_the_server_side():
+    """Regression: NFStream sometimes takes the server as source; such attacks were benign."""
+    frame = make_frame(
+        src_ip="10.0.0.2", dst_ip="10.0.0.1", src_port=80, dst_port=np.arange(4) + 1000,
+        dst2src_bytes=np.array([9, 9, 0, 9], dtype=np.float32),
+    )  # fmt: skip
+    ends = Endpoints(
+        src_ips=frozenset({"10.0.0.1"}), dst_ports=frozenset({80}), not_src_ports=frozenset({1001})
+    )
+    sent = Condition("src2dst_bytes", Comparison.GT, 0)
+    match = rule(start_ms=0, end_ms=9000, endpoints=ends, conditions=(sent,)).matches(frame)
+    assert match.tolist() == [True, False, False, True]
+
+
 def test_rules_reject_nonsense():
     with pytest.raises(DomainError):
         rule(end_ms=1000)
@@ -57,6 +71,7 @@ def test_attempted_attacks_count_as_benign_but_keep_their_name(flows):
     taxonomy = AttackTaxonomy({"Hulk": AttackFamily.DOS})
     labelled = RuleLabeller(RuleBook([rule(attempted=True)]), taxonomy).label(flows)
     assert set(labelled.families) == {"benign"}
+    assert labelled.origins.tolist() == ["benign", "dos", "dos", "benign"]
     assert labelled.frame["attack"].tolist() == ["", "Hulk", "Hulk", ""]
 
 

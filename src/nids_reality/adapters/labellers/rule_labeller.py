@@ -21,7 +21,9 @@ class RuleLabeller:
         """Return the same flows with labels."""
         attack, attempted = self._rules.assign(flows)
         lookup = {n: self._taxonomy.family_of(n).value for n in attack.unique() if n}
-        family = attack.map(lookup).fillna(AttackFamily.BENIGN.value)
-        family = family.where(~attempted, AttackFamily.BENIGN.value)
-        labelled = flows.frame.assign(family=family, attack=attack, attempted=np.asarray(attempted))
+        origin = attack.map(lookup).fillna(AttackFamily.BENIGN.value)
+        family = origin.where(~attempted, AttackFamily.BENIGN.value)
+        labelled = flows.frame.assign(
+            family=family, origin=origin, attack=attack, attempted=np.asarray(attempted)
+        )
         return LabelledFlowTable(labelled)

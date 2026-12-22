@@ -44,6 +44,7 @@ def test_extraction_skips_finished_captures_and_redoes_stale_ones(tmp_path):
     assert [pipeline.run(source), pipeline.run(source)] == [3, 0]
     assert source.fetched == 1
     assert not (tmp_path / source.captures()[0].slug).exists()
+    assert pipeline.run(source, (1, 2)) == 0
     exporter.fingerprint = "fake-2"
     assert pipeline.run(source) == 3
 
@@ -84,7 +85,7 @@ class ToyDetector:
         self.weight = weight
 
     def fit(self, train):
-        assert "botnet" not in train.families
+        assert "botnet" not in train.origins
 
     def score(self, samples):
         return self.weight * samples.x[:, 0].astype(float)

@@ -32,6 +32,15 @@ _OPERATORS: Mapping[Comparison, Callable[..., pd.Series]] = {
 }
 
 
+_SWAPPED = {"src": "dst", "dst": "src", "src2dst": "dst2src", "dst2src": "src2dst"}
+_MIRROR = {
+    column: "_".join([_SWAPPED[head], *rest])
+    for column in FLOW_COLUMNS
+    for head, *rest in [column.split("_")]
+    if head in _SWAPPED
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Condition:
     """A numeric constraint on one flow column."""
@@ -86,7 +95,13 @@ class LabelRule:
             raise DomainError(f"{self.attack}: the window must end after it starts")
 
     def matches(self, frame: pd.DataFrame) -> BoolArray:
-        """Return which flows the rule covers."""
+        """Return which flows the rule covers, whichever endpoint the exporter saw first."""
+        forward = self._matches(frame)
+        if not (self.endpoints.src_ips or self.endpoints.dst_ips):
+            return forward  # without an address there is no direction to mirror
+        return forward | self._matches(frame.rename(columns=_MIRROR))
+
+    def _matches(self, frame: pd.DataFrame) -> BoolArray:
         seen = frame["bidirectional_first_seen_ms"].to_numpy()
         mask = (seen >= self.start_ms) & (seen <= self.end_ms) & self.endpoints.matches(frame)
         if self.protocol is not None:

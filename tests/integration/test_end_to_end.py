@@ -1,5 +1,6 @@
 """The whole study on synthetic flows, through the real composition root."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -19,6 +20,8 @@ ROOT = Path(__file__).parents[2]
 @pytest.fixture
 def study(tmp_path):
     shutil.copytree(ROOT / "configs", tmp_path / "configs")
+    (tmp_path / "dashboard").mkdir()
+    (tmp_path / "dashboard" / "template.html").write_text("<script>__DASHBOARD_DATA__</script>")
     path = tmp_path / "configs" / "study.yaml"
     config = yaml.safe_load(path.read_text())
     config["seeds"] = [0, 1]
@@ -55,10 +58,15 @@ def _dataset(days, seed):
 def test_run_and_report(study):
     main(["--root", str(study), "run", "--models", "decision_tree", "isolation_forest"])
     main(["--root", str(study), "report"])
-    tables = study / "results" / "tables"
-    text = (tables / "schemes_macro_f1.md").read_text()
+    results = study / "results"
+    tables = results / "tables"
+    text = (tables / "headline_auc.md").read_text()
     for scheme in ("original_random", "corrected_random", "temporal", "leave_one_family_out",
                    "cross_dataset", "lab"):  # fmt: skip
         assert f"| {scheme} |" in text
     assert "dos unseen" in (tables / "leave_one_family_out.md").read_text()
-    assert (study / "results" / "figures" / "schemes_macro_f1.png").stat().st_size > 5000
+    assert (results / "figures" / "tpr_oracle_cicids2017.png").stat().st_size > 5000
+    data = json.loads((results / "dashboard.json").read_text())
+    assert data["seeds"] == 2
+    assert data["llm"] is None
+    assert "__DASHBOARD_DATA__" not in (results / "dashboard.html").read_text()

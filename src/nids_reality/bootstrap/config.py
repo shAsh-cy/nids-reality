@@ -52,6 +52,14 @@ class ArchiveEntry(Strict):
     attack_hosts: list[str]
 
 
+class SkippedMember(Strict):
+    """A capture that is deliberately left out, and why."""
+
+    day: Any
+    member: str
+    reason: str
+
+
 class ZipMembersConfig(Strict):
     """Dataset made of members of remote archives."""
 
@@ -60,6 +68,7 @@ class ZipMembersConfig(Strict):
     base_url: str
     benign_hosts: list[str]
     archives: list[ArchiveEntry]
+    skip: list[SkippedMember] = []
 
     def to_archives(self) -> dict[str, tuple[str, list[str]]]:
         """Map each day to its archive URL and selected hosts."""
@@ -67,6 +76,10 @@ class ZipMembersConfig(Strict):
             str(a.day): (self.base_url + a.path, [*a.attack_hosts, *self.benign_hosts])
             for a in self.archives
         }
+
+    def to_skipped(self) -> set[tuple[str, str]]:
+        """Return the (day, member) pairs to leave out."""
+        return {(str(s.day), s.member) for s in self.skip}
 
 
 class LocalFilesConfig(Strict):

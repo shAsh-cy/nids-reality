@@ -3,9 +3,11 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+from nids_reality.adapters.exporters.capture_repair import RepairingExporter
 from nids_reality.adapters.exporters.nfstream_exporter import NFStreamExporter, NFStreamSettings
 from nids_reality.adapters.labellers.exact_deduplicator import ExactDeduplicator
 from nids_reality.adapters.labellers.rule_labeller import RuleLabeller
+from nids_reality.adapters.llm.flow_text import visible_only
 from nids_reality.adapters.llm.ollama_detector import OllamaDetector
 from nids_reality.adapters.models import sklearn_models as trees
 from nids_reality.adapters.models.mlp import MlpDetector
@@ -33,7 +35,7 @@ from nids_reality.adapters.storage.parquet_repository import (
 from nids_reality.application.experiments import ExperimentRunner
 from nids_reality.application.extraction import ExtractionPipeline
 from nids_reality.application.labelling import LabellingPipeline
-from nids_reality.application.llm_comparison import LlmComparison
+from nids_reality.application.llm_comparison import LlmComparison, SampleSizes
 from nids_reality.bootstrap import config as cfg
 from nids_reality.bootstrap.registry import Registry
 from nids_reality.domain.samples import SplitScheme
@@ -61,7 +63,7 @@ class Container:
         if isinstance(spec, cfg.HashedFilesConfig):
             return HashedFileSource(spec.to_captures(), cache)
         if isinstance(spec, cfg.ZipMembersConfig):
-            return ZipMemberSource(spec.name, spec.to_archives(), cache)
+            return ZipMemberSource(spec.name, spec.to_archives(), cache, spec.to_skipped())
         return LocalDirectorySource(spec.name, self._root / spec.directory)
 
     def labeller(self, dataset: str) -> Labeller:
@@ -73,7 +75,7 @@ class Container:
         """Build the extraction pipeline."""
         settings = NFStreamSettings(**self.study.exporter.model_dump())
         return ExtractionPipeline(
-            NFStreamExporter(settings), self._raw(), delete_pcaps=delete_pcaps
+            RepairingExporter(NFStreamExporter(settings)), self._raw(), delete_pcaps=delete_pcaps
         )
 
     def labelling(self) -> LabellingPipeline:
@@ -90,33 +92,26 @@ class Container:
 
     def runner(self, model_names: Sequence[str]) -> ExperimentRunner:
         """Build the experiment runner for the named models."""
-        grids = self.study.models
-        factories = [
-            trees.GridFactory(name, self.models.get(name), grids[name]) for name in model_names
-        ]
-        return ExperimentRunner(factories, self.results(), self.study.target_fpr)
+        return ExperimentRunner(self._factories(model_names), self.results(), self.study.target_fpr)
 
-    def compare_llm(self, model: str, size: int, schemes: Sequence[str]) -> Path:
+    def compare_llm(self, model: str, sizes: SampleSizes, schemes: Sequence[str]) -> Path:
         """Compare a local language model with trees and store the rows."""
-        grids = self.study.models
-        classical = {
-            n: (trees.GridFactory(n, self.models.get(n), grids[n]), next(iter(grids[n])))
-            for n in ("decision_tree", "xgboost")
-        }
+        comparison = LlmComparison(
+            self._factories(("xgboost", "decision_tree")), visible_only, sizes
+        )
         template = (self._configs / "prompts" / "flow_classifier.v1.txt").read_text()
-        comparison, seed = LlmComparison(classical, size), self.study.seeds[0]
+        seed = self.study.seeds[0]
         rows = [
             row
             for scheme in schemes
             for split in self.schemes.get(scheme)().splits(seed)
             for row in comparison.run(split, OllamaDetector(model, template, seed), model, seed)
         ]
-        return save_comparison(rows, self.comparison_path)
+        return save_comparison(rows, self._results / "llm_comparison.json")
 
-    @property
-    def comparison_path(self) -> Path:
-        """Where the language-model comparison is stored."""
-        return self._results / "llm_comparison.json"
+    def _factories(self, names: Sequence[str]) -> list[trees.GridFactory]:
+        grids = self.study.models
+        return [trees.GridFactory(n, self.models.get(n), grids[n]) for n in names]
 
     def _raw(self) -> ParquetRawFlowRepository:
         return ParquetRawFlowRepository(self._data / "flows")

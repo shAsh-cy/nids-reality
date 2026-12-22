@@ -55,6 +55,7 @@ max-complexity = 9
 max-statements = 30
 
 [tool.ruff.lint.per-file-ignores]
+"scripts/**" = ["T201"]
 "lab/**" = ["ANN", "S104", "PLR2004", "S311"]
 "tests/**" = ["S101", "PLR2004", "D1", "ANN", "S311", "ARG"]
 

@@ -4,7 +4,7 @@ import io
 import struct
 import zipfile
 import zlib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from functools import cache
 from pathlib import Path
 
@@ -81,9 +81,14 @@ class ZipMemberSource:
     """Resolves host addresses to archive members, then streams only those members."""
 
     def __init__(
-        self, dataset: str, archives: Mapping[str, tuple[str, Sequence[str]]], cache_dir: Path
+        self,
+        dataset: str,
+        archives: Mapping[str, tuple[str, Sequence[str]]],
+        cache_dir: Path,
+        skipped: Collection[tuple[str, str]] = (),
     ) -> None:
         self._dataset, self._archives, self._cache = dataset, archives, cache_dir
+        self._skipped = frozenset(skipped)
 
     def captures(self) -> Sequence[Capture]:
         """Return one capture per member that belongs to a configured host."""
@@ -92,6 +97,7 @@ class ZipMemberSource:
             for day, (url, hosts) in self._archives.items()
             for host in hosts
             for member in self._members(url, host)
+            if (day, member) not in self._skipped
         ]
 
     def fetch(self, capture: Capture) -> Path:

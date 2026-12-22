@@ -43,6 +43,8 @@ def _parse(line: str) -> EvaluationResult:
     values = raw.pop("metrics")
     metrics = Metrics(
         macro_f1=values["macro_f1"],
+        balanced_f1=values["balanced_f1"],
+        auc=values["auc"],
         recall=values["recall"],
         oracle=OperatingPoint(**values["oracle"]),
         deployed=OperatingPoint(**values["deployed"]),

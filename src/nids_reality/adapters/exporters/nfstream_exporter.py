@@ -17,7 +17,7 @@ _ACCOUNT_PAYLOAD_ONLY = 3
 class NFStreamSettings:
     """Settings that change what a flow is; they are part of every result's provenance."""
 
-    idle_timeout_s: int = 120
+    idle_timeout_s: int = 60
     active_timeout_s: int = 1800
     bpf_filter: str = "ip"
 

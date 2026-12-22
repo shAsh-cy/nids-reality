@@ -75,6 +75,11 @@ class LabelledFlowTable(FlowTable):
         return self.frame["family"].to_numpy(dtype=str)
 
     @property
+    def origins(self) -> npt.NDArray[np.str_]:
+        """Family of the tool behind every flow, attempted attacks included."""
+        return self.frame["origin"].to_numpy(dtype=str)
+
+    @property
     def is_attack(self) -> BoolArray:
         """Binary target."""
         return np.asarray(self.families != AttackFamily.BENIGN.value)

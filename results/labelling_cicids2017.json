@@ -1,0 +1,23 @@
+{
+ "dataset": "cicids2017",
+ "raw": 2066594,
+ "kept": 1027276,
+ "attempted": 8481,
+ "per_attack": {
+  "Portscan": 159394,
+  "DoS Hulk": 155997,
+  "DDoS": 92048,
+  "Infiltration - Portscan": 64764,
+  "DoS GoldenEye": 7895,
+  "DoS Slowloris": 5050,
+  "FTP-Patator": 3972,
+  "SSH-Patator": 2961,
+  "DoS Slowhttptest": 2669,
+  "Botnet": 736,
+  "Web Attack - Brute Force": 73,
+  "Web Attack - XSS": 18,
+  "Infiltration": 16,
+  "Web Attack - SQL Injection": 13,
+  "Heartbleed": 1
+ }
+}

@@ -18,5 +18,5 @@ FEATURES = (
 )
 
 PROVENANCE = ("dataset", "day", "capture")
-LABELS = ("family", "attack", "attempted")
+LABELS = ("family", "attack", "attempted", "origin")
 FLOW_COLUMNS = (*PROVENANCE, *IDENTIFIERS, *FEATURES)

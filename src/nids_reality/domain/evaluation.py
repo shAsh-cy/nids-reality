@@ -10,16 +10,36 @@ from nids_reality.domain.flow_table import BoolArray
 from nids_reality.domain.samples import Samples
 
 Scores = npt.NDArray[np.float64]
+MIN_FAMILY_SIZE = 20
 
 
-def threshold_for_fpr(benign_scores: Scores, target: float) -> float:
-    """Return the lowest threshold whose false-positive rate stays at or below ``target``.
+@dataclass(frozen=True, slots=True)
+class AlertRule:
+    """Flags scores above a threshold and a fixed share of the scores tied with it.
 
-    A flow is flagged when its score is strictly greater than the threshold.
+    Trees give many flows the same score. Without the tie share, a detector whose top score is
+    shared by more benign flows than the budget allows could flag nothing at all.
     """
-    ordered = np.sort(benign_scores)[::-1]
-    allowed = int(np.floor(target * len(ordered)))
-    return float(ordered[min(allowed, len(ordered) - 1)])
+
+    threshold: float
+    tie_share: float
+
+    @classmethod
+    def for_fpr(cls, benign_scores: Scores, target: float) -> "AlertRule":
+        """Return the rule that spends exactly the false-positive budget on these scores."""
+        ordered = np.sort(benign_scores)[::-1]
+        budget = target * len(ordered)
+        threshold = ordered[min(int(budget), len(ordered) - 1)]
+        above, tied = int((ordered > threshold).sum()), int((ordered == threshold).sum())
+        return cls(float(threshold), min((budget - above) / tied, 1.0))
+
+    def rate(self, scores: Scores) -> float:
+        """Return the expected share of flagged flows."""
+        if not len(scores):
+            return float("nan")
+        return float(
+            (scores > self.threshold).mean() + self.tie_share * (scores == self.threshold).mean()
+        )
 
 
 def macro_f1(truth: BoolArray, flagged: BoolArray) -> float:
@@ -33,12 +53,35 @@ def macro_f1(truth: BoolArray, flagged: BoolArray) -> float:
     return (f1(truth, flagged) + f1(~truth, ~flagged)) / 2
 
 
+def balanced_f1(tpr: float, fpr: float) -> float:
+    """Return the macro-F1 that these rates give when attacks and benign flows are equally common.
+
+    Plain macro-F1 depends on the share of attacks, which differs widely between test sets.
+    """
+    attack = 2 * tpr / (1 + tpr + fpr)
+    benign = 2 * (1 - fpr) / (2 - fpr + 1 - tpr)
+    return (attack + benign) / 2
+
+
+def roc_auc(truth: BoolArray, scores: Scores) -> float:
+    """Return the chance that a random attack outscores a random benign flow."""
+    _, inverse, counts = np.unique(scores, return_inverse=True, return_counts=True)
+    ranks = (np.cumsum(counts) - (counts - 1) / 2)[inverse]
+    positives, negatives = int(truth.sum()), int((~truth).sum())
+    excess = ranks[truth].sum() - positives * (positives + 1) / 2
+    return float(excess / (positives * negatives))
+
+
 def best_threshold(truth: BoolArray, scores: Scores) -> float:
-    """Return the threshold with the best macro-F1; use it on validation data only."""
-    candidates = np.unique(np.quantile(scores, np.linspace(0, 1, 201)))
-    lowest = np.nextafter(candidates[0], -np.inf)
-    options = np.concatenate([[lowest], candidates])
-    return float(max(options, key=lambda t: macro_f1(truth, scores > t)))
+    """Return the threshold with the best balanced macro-F1; use it on validation data only."""
+    values, inverse = np.unique(scores, return_inverse=True)
+    attacks = np.bincount(inverse[truth], minlength=len(values))[::-1].cumsum()[::-1]
+    benign = np.bincount(inverse[~truth], minlength=len(values))[::-1].cumsum()[::-1]
+    tpr, fpr = attacks / max(attacks[0], 1), benign / max(benign[0], 1)
+    quality = (tpr / (1 + tpr + fpr)) + (1 - fpr) / (3 - fpr - tpr)
+    best = int(np.argmax(quality))
+    lower = values[best - 1] if best else values[0] - 1.0
+    return float((lower + values[best]) / 2)
 
 
 def rate(flagged: BoolArray) -> float:
@@ -54,10 +97,9 @@ class OperatingPoint:
     fpr: float
 
     @classmethod
-    def at(cls, truth: BoolArray, scores: Scores, threshold: float) -> "OperatingPoint":
+    def at(cls, truth: BoolArray, scores: Scores, rule: AlertRule) -> "OperatingPoint":
         """Measure both rates."""
-        flagged = scores > threshold
-        return cls(tpr=rate(flagged[truth]), fpr=rate(flagged[~truth]))
+        return cls(tpr=rule.rate(scores[truth]), fpr=rule.rate(scores[~truth]))
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +111,8 @@ class Metrics:
     """
 
     macro_f1: float
+    balanced_f1: float
+    auc: float
     recall: Mapping[str, float]
     oracle: OperatingPoint
     deployed: OperatingPoint
@@ -78,19 +122,28 @@ class Metrics:
         cls, validation: Samples, val_scores: Scores, test: Samples, scores: Scores, fpr: float
     ) -> "Metrics":
         """Choose thresholds on validation data, then measure on the test set."""
+        truth = test.y
         flagged = scores > best_threshold(validation.y, val_scores)
-        deployed = threshold_for_fpr(val_scores[~validation.y], fpr)
-        oracle = threshold_for_fpr(scores[~test.y], fpr)
-        recall = {
-            str(f): rate(flagged[test.families == f] == (f != "benign"))
-            for f in np.unique(test.families)
-        }
+        deployed = AlertRule.for_fpr(val_scores[~validation.y], fpr)
+        oracle = AlertRule.for_fpr(scores[~truth], fpr)
         return cls(
-            macro_f1=macro_f1(test.y, flagged),
-            recall=recall,
-            oracle=OperatingPoint.at(test.y, scores, oracle),
-            deployed=OperatingPoint.at(test.y, scores, deployed),
+            macro_f1=macro_f1(truth, flagged),
+            balanced_f1=balanced_f1(rate(flagged[truth]), rate(flagged[~truth])),
+            auc=roc_auc(truth, scores),
+            recall=_recall(test, flagged),
+            oracle=OperatingPoint.at(truth, scores, oracle),
+            deployed=OperatingPoint.at(truth, scores, deployed),
         )
+
+
+def _recall(test: Samples, flagged: BoolArray) -> dict[str, float]:
+    """Return per-family recall, leaving out families too small to judge."""
+    names, counts = np.unique(test.families, return_counts=True)
+    return {
+        str(name): rate(flagged[test.families == name] == (name != "benign"))
+        for name, count in zip(names, counts, strict=True)
+        if count >= MIN_FAMILY_SIZE
+    }
 
 
 @dataclass(frozen=True, slots=True)

@@ -18,10 +18,11 @@ class ExtractionPipeline:
         self._exporter, self._repository = exporter, repository
         self._delete = delete_pcaps
 
-    def run(self, source: PcapSource) -> int:
-        """Extract missing captures and return how many flows were added."""
+    def run(self, source: PcapSource, shard: tuple[int, int] = (0, 1)) -> int:
+        """Extract missing captures of one shard and return how many flows were added."""
         added = 0
-        for capture in source.captures():
+        index, count = shard
+        for capture in source.captures()[index::count]:
             if self._repository.has(capture, self._exporter.fingerprint):
                 continue
             pcap = source.fetch(capture)

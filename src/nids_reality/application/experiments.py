@@ -40,9 +40,7 @@ class ExperimentRunner:
         metrics = Metrics.compute(
             split.validation, detector.score(split.validation), split.test, scores, self._fpr
         )
-        log.info(
-            "evaluated %s %s seed=%d f1=%.3f", split.name, key.model, key.seed, metrics.macro_f1
-        )
+        log.info("evaluated %s %s seed=%d auc=%.3f", split.name, key.model, key.seed, metrics.auc)
         return EvaluationResult(
             key, metrics, len(split.train), len(split.test), candidate, fit_seconds, score_seconds
         )
@@ -53,18 +51,18 @@ class ExperimentRunner:
             return factory.candidates[0]
         if slot not in self._chosen:
             self._chosen[slot] = max(
-                factory.candidates, key=lambda c: self._validation_f1(split, factory, c, seed)
+                factory.candidates, key=lambda c: self._validation_quality(split, factory, c, seed)
             )
         return self._chosen[slot]
 
-    def _validation_f1(
+    def _validation_quality(
         self, split: Split, factory: DetectorFactory, candidate: str, seed: int
     ) -> float:
         detector, _ = _fit(factory, candidate, seed, split)
         scores = detector.score(split.validation)
         return Metrics.compute(
             split.validation, scores, split.validation, scores, self._fpr
-        ).macro_f1
+        ).balanced_f1
 
 
 def _fit(

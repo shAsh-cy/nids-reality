@@ -31,7 +31,7 @@ for h in "${hosts[@]}"; do
   ip -n "lab-$name" link set lo up
   ip -n "lab-$name" link set eth0 up
   ip -n lab-switch link set "p-$name" master br0 up
-  ip netns exec "lab-$name" tc qdisc add dev eth0 root netem delay 4ms 2ms
+  ip netns exec "lab-$name" tc qdisc add dev eth0 root netem delay 4ms 2ms rate 1gbit
 done
 [ -z "$(ip -n lab-atk route show default)" ] || { echo "attacker has a way out"; exit 1; }
 
@@ -44,6 +44,7 @@ deadline=$(( $(date +%s) + minutes * 60 ))
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   ip netns exec "lab-cli$(( i % 2 + 1 ))" "$python" lab/benign.py "$i" "$deadline" & pids+=($!)
 done
+sleep 20
 ip netns exec lab-atk "$python" lab/attacks.py configs/labelling/lab.yaml
 while [ "$(date +%s)" -lt "$deadline" ]; do sleep 5; done
 sleep 3

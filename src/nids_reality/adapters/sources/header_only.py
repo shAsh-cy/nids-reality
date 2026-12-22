@@ -4,6 +4,7 @@ Truncation keeps each packet's original length, so payload-size features survive
 Evidence and the IPv4-only restriction are recorded in ADR 0003.
 """
 
+import contextlib
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
@@ -20,11 +21,13 @@ def write_header_only(chunks: Iterable[bytes], target: Path) -> Path:
     with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE) as process:
         if process.stdin is None or process.stderr is None:
             raise RuntimeError("editcap pipes were not created")
-        for chunk in chunks:
-            process.stdin.write(chunk)
-        process.stdin.close()
+        # A dead editcap breaks the pipe; its own message below says why.
+        with contextlib.suppress(BrokenPipeError):
+            for chunk in chunks:
+                process.stdin.write(chunk)
+            process.stdin.close()
         message = process.stderr.read().decode(errors="replace")
-    if process.returncode != 0:
+    if process.returncode != 0 or message.strip():  # damage can be reported with exit code 0
         raise RuntimeError(f"editcap failed: {message}")
     subprocess.run(["reordercap", str(unordered), str(ordered)], check=True, capture_output=True)  # noqa: S607
     unordered.unlink()

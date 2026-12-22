@@ -71,6 +71,24 @@ def test_family_held_out_is_only_in_test():
         assert set(split.test.families) == {"benign", split.held_out}
 
 
+def test_attempts_of_the_hidden_attack_leave_training_too():
+    """Regression: harmless attempts of the hidden tool once stayed in training as benign."""
+    data = SOURCE.load("b")
+    origins = data.origins.copy()
+    attempts = np.flatnonzero(data.families == "benign")[:50]
+    origins[attempts] = "dos"
+    marked = Samples(data.x, data.families, data.feature_names, origins)
+
+    class Marked:
+        def load(self, dataset):
+            return marked
+
+    split = next(iter(LeaveOneFamilyOut(Marked(), ["b"], LIMITS).splits(0)))
+    assert split.held_out == "dos"
+    seen = rows(split.train) | rows(split.validation) | rows(split.test)
+    assert not seen & rows(marked.take(attempts))
+
+
 def test_temporal_tests_only_on_late_days():
     split = next(iter(STRATEGIES["temporal"].splits(0)))
     assert "web_attack" not in split.train.families
