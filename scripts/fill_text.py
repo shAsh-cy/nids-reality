@@ -72,36 +72,40 @@ def llm() -> dict[str, str]:
     if not DATA["llm"]:
         text = "The language model pilot has not been run yet."
         return dict.fromkeys(("README_LLM", "RESULTS_LLM_COMPARISON", "BLOG_LLM"), text)
-    table = DATA["llm"]
-    parts, cost = [], []
-    for split in sorted({r["split"] for r in table}):
-        group = {r["model"]: r for r in table if r["split"] == split}
+    parts, slow, fast, tokens, beaten = [], [], [], [], []
+    for split in sorted({r["split"] for r in DATA["llm"]}):
+        group = {r["model"]: r for r in DATA["llm"] if r["split"] == split}
         model, same = group[LLM_NAME], group["xgboost (same 14 values)"]
+        source, target = (NAMES[n] for n in split.split(":")[1].split("->"))
         parts.append(
-            f"`{split}`: ROC AUC {model['auc']:.2f} for the language model and {same['auc']:.2f} "
-            f"for XGBoost on the same 14 values, balanced macro-F1 {model['balanced_f1']:.2f} "
-            f"and {same['balanced_f1']:.2f}"
+            f"With examples from {source} and tests on {target}, its ROC AUC was "
+            f"{model['auc']:.2f}, against {same['auc']:.3f} for XGBoost on the same 14 values"
         )
-        cost.append((model, same))
-    slow = sum(m["seconds_per_flow"] for m, _ in cost) / len(cost)
-    fast = sum(s["seconds_per_flow"] for _, s in cost) / len(cost)
-    tokens = sum(m["tokens_per_flow"] for m, _ in cost) / len(cost)
-    flows = cost[0][0]["flows"]
-    price = (
-        f"It needed {slow:.1f} seconds and about {tokens:.0f} tokens per flow on a laptop CPU; "
-        f"XGBoost needed {fast * 1000:.1f} milliseconds, which is about {slow / fast:,.0f} times "
-        "faster."
+        beaten += [n for n, r in group.items() if n != LLM_NAME and r["auc"] < model["auc"]]
+        slow.append(model["seconds_per_flow"])
+        fast.append(same["seconds_per_flow"])
+        tokens.append(model["tokens_per_flow"])
+    flows = group[LLM_NAME]["flows"]
+    trees = len(parts) * (len(group) - 1)
+    verdict = f"The language model ranked flows better in {len(beaten)} of {trees} comparisons"
+    verdict += f" with trees ({', '.join(beaten)})." if beaten else " with trees."
+    factor = int(f"{sum(slow) / sum(fast):.0e}".split("e")[0]) * 10 ** int(
+        f"{sum(slow) / sum(fast):.0e}".split("e")[1]
     )
-    better = sum(m["auc"] > s["auc"] for m, s in cost)
-    verdict = f"The language model had the higher ROC AUC in {better} of {len(cost)} tests."
+    price = (
+        f"It needed about {sum(slow) / len(slow):.0f} seconds and {sum(tokens) / len(tokens):.0f} "
+        f"tokens per flow on a laptop CPU that was also doing other work. XGBoost was roughly "
+        f"{factor:,} times faster."
+    )
     caution = (
-        f"With one seed and {flows} test flows per split, these are indications, not a ranking."
+        f"This is one model, one prompt, one seed and {flows} test flows per split, half of them "
+        "attacks, so it is an indication and not comparable with the main tables."
     )
     body = f"{'. '.join(parts)}. {verdict} {price} {caution}"
     return {
-        "README_LLM": f"**Language model pilot** (`{LLM_NAME}`, few-shot, CPU). {body}",
+        "README_LLM": f"**Language model pilot** (`{LLM_NAME}`, a few examples in the prompt). {body}",
         "RESULTS_LLM_COMPARISON": body,
-        "BLOG_LLM": f"{verdict} {price} {caution}",
+        "BLOG_LLM": body.replace("its ROC AUC was", "the language model's ROC AUC was", 1),
     }
 
 

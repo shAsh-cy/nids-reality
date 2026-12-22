@@ -40,7 +40,7 @@ What the schemes mean:
 | `cross_dataset` | Train on one public dataset, test on the other |
 | `lab` | Train on public data, test on our own captures |
 
-The language model pilot has not been run yet.
+**Language model pilot** (`qwen2.5:7b-instruct`, a few examples in the prompt). With examples from CIC-IDS2017 and tests on CSE-CIC-IDS2018, its ROC AUC was 0.65, against 0.846 for XGBoost on the same 14 values. With examples from CSE-CIC-IDS2018 and tests on CIC-IDS2017, its ROC AUC was 0.71, against 0.995 for XGBoost on the same 14 values. The language model ranked flows better in 1 of 8 comparisons with trees (decision_tree (all features)). It needed about 5 seconds and 878 tokens per flow on a laptop CPU that was also doing other work. XGBoost was roughly 20,000 times faster. This is one model, one prompt, one seed and 58 test flows per split, half of them attacks, so it is an indication and not comparable with the main tables.
 
 ## What went wrong on the way
 
