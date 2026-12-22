@@ -2,7 +2,7 @@
 
 **Do flow-based machine-learning intrusion detectors still work once labels and flow construction are fixed, and the test uses attacks or networks they have never seen?**
 
-**Not reliably.** XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS, a close relative of the DoS attacks in training. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction). These detectors break on attacks and networks unlike the ones they were trained on.
+**Not reliably.** XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS. The same test on CSE-CIC-IDS2018, where the later attacks are also mostly DDoS, gives only 2.6%. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction). At a budget of 0.1% false positives, these detectors miss most attacks from unseen families and other networks, with exceptions such as DDoS when only that family was hidden. With more false alarms, some attack types do transfer.
 
 ![Detection rate at 0.1% false positives, trained on CIC-IDS2017](results/figures/tpr_oracle_cicids2017.png)
 
@@ -44,10 +44,10 @@ The language model pilot has not been run yet.
 
 ## What went wrong on the way
 
-These faults would have changed the results without raising an error. Each one we fixed has a test.
+These faults would have changed the results without raising an error. The last three have a regression test. The first is a setting in `configs/study.yaml`, and it remains in part of the 2018 DoS Hulk traffic.
 
 - **Merged connections.** At NFStream's default timeout, about 12 DoS Hulk connections became one flow ([ADR 5](docs/adr/0005-exporter-and-labels.md)).
-- **Vanishing packets.** NFStream silently drops packets with an IPv4 length of zero, which hosts with segmentation offload record all the time ([ADR 7](docs/adr/0007-capture-repair.md)).
+- **Vanishing packets.** NFStream silently drops packets with an IPv4 length of zero, which hosts with segmentation offload can record: 920 of 451,900 packets in one capture ([ADR 7](docs/adr/0007-capture-repair.md)).
 - **Attacks labelled benign.** Rules matched only client-to-server flows, but NFStream sometimes saw the server first.
 - **Tied scores.** A tree with a macro-F1 of 0.995 showed a detection rate of 0 at a strict threshold ([ADR 8](docs/adr/0008-metrics.md)).
 
@@ -83,12 +83,13 @@ uv run nids extract cicids2017 csecicids2018   # downloads about 60 GB, keeps pa
 sudo lab/run_lab.sh 8                          # isolated lab; also needs nmap, hydra, tcpdump and ethtool
 uv run nids extract lab
 uv run nids label cicids2017 csecicids2018 lab
+mv results/runs.jsonl results/runs.published.jsonl   # stored runs are skipped, so set ours aside
 uv run nids run                                # all schemes, models and seeds; safe to interrupt
-uv run nids compare-llm cross_dataset          # needs a local Ollama server
+uv run nids compare-llm cross_dataset          # needs Ollama running and: ollama pull qwen2.5:7b-instruct
 uv run nids report && uv run python scripts/fill_tables.py
 ```
 
-`original_random` also needs the published CSV files as Parquet in `data/published/` (source: `bvsam/cic-ids-2017`, folder `machine_learning`, on Hugging Face).
+Before `nids run`, put the published CSV files as Parquet in `data/published/` (source: `bvsam/cic-ids-2017`, folder `machine_learning`, on Hugging Face). Without them the run stops at `original_random`; to leave that scheme out, use `uv run nids run corrected_random temporal leave_one_family_out cross_dataset lab`.
 
 ## Design
 

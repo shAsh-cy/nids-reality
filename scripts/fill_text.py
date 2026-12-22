@@ -21,6 +21,12 @@ MODELS = {
     "isolation_forest": "Isolation Forest",
     "mlp": "neural network",
 }
+LAB_MIX = (  # counted in data/datasets/lab.parquet, which is not part of the repository
+    "About 99% of these attack flows are HTTP floods, Slowloris or web probes. Only 21 port scan "
+    "and 29 password guessing flows remain after deduplication, so the number says little about "
+    "those two."
+)
+FAMILIES = {"ddos": "DDoS", "dos": "DoS"}
 LLM_NAME = "qwen2.5:7b-instruct"
 
 
@@ -112,38 +118,53 @@ def texts() -> dict[str, str]:
         [summary(d, "cross_dataset", m, "auc") for d in NAMES] for m in ("random_forest", "mlp")
     )
     xgb = [summary(d, "cross_dataset", "xgboost", "auc") for d in NAMES]
+    weak = [summary("cicids2017", "cross_dataset", m, "auc")
+            for m in ("decision_tree", "isolation_forest")]  # fmt: skip
     checks = {r["attack"]: r for r in DATA["label_check"]}
     hulk = checks["dos hulk"]
     exact = [n for n, r in checks.items() if r["authors"] == r["ours"]]
-    late = {d: percent(summary(d, "temporal", "xgboost")) for d in NAMES}
-    late_rf = percent(summary("csecicids2018", "temporal", "random_forest"))
+    late = {d: summary(d, "temporal", "xgboost") for d in NAMES}
+    carried = {
+        m: (summary("csecicids2018", "temporal", m, "tpr_deployed"),
+            summary("csecicids2018", "temporal", m, "fpr_deployed"))
+        for m in ("random_forest", "xgboost")
+    }  # fmt: skip
+    late_rf = summary("csecicids2018", "temporal", "random_forest")
     collapse = (
         f"XGBoost trained on CIC-IDS2017 finds {c['corrected_random']} of attacks at 0.1% false "
         f"positives on a random split. That falls to {c['leave_one_family_out']} on average when "
         f"one attack family is hidden from training, {c['cross_dataset']} on the other public "
-        f"dataset and {c['lab']} on our own lab traffic. It stays at {c['temporal']} on later days of "
-        "the same dataset, whose new attacks are mostly DDoS, a close relative of the DoS attacks "
-        "in training."
+        f"dataset and {c['lab']} on our own lab traffic. It stays at {c['temporal']} on later days "
+        "of the same dataset, whose new attacks are mostly DDoS. The same test on "
+        "CSE-CIC-IDS2018, where the later attacks are also mostly DDoS, gives only "
+        f"{percent(late['csecicids2018'])}."
     )
     no_drop = (
         f"Correcting the data did not lower the random-split score ({c['original_random']} with "
         f"the published files, {c['corrected_random']} after correction)."
     )
+    spread = best_cross["tpr_oracle"]["sd"] * 100
     cross_best = (
-        f"The best result across datasets is {percent(best_cross['tpr_oracle']['mean'])} "
-        f"({MODELS[best_cross['model']]}, trained on {NAMES[best_cross['train_on']]})."
+        "At 0.1% false positives, the best average result across datasets is "
+        f"{percent(best_cross['tpr_oracle']['mean'])} ({MODELS[best_cross['model']]}, trained on "
+        f"{NAMES[best_cross['train_on']]}, ± {spread:.1f} points between seeds)."
     )
+    lowest_fpr = extreme("cross_dataset", "fpr_deployed", min)["fpr_deployed"]["mean"]
     fpr = (
-        f"With a threshold carried over from validation data, the {worst_model} trained on "
-        f"{NAMES[worst_fpr['train_on']]} raised false alarms on "
-        f"{percent(worst_fpr['fpr_deployed']['mean'])} of benign flows in the other dataset, "
-        f"{ratio:.0f} times the planned 0.1%."
+        "With a threshold carried over from validation data, the false-positive rate in the other "
+        f"dataset was {percent(lowest_fpr)} to {percent(worst_fpr['fpr_deployed']['mean'])} "
+        f"instead of the planned 0.1%. The worst case was the {worst_model} trained on "
+        f"{NAMES[worst_fpr['train_on']]}: {percent(worst_fpr['fpr_deployed']['mean'])}, "
+        f"{ratio:.0f} times the plan, while it found "
+        f"{percent(worst_fpr['tpr_deployed']['mean'])} of the attacks."
     )
     auc = (
         f"ROC AUC across datasets stays at {xgb[0]:.2f} and {xgb[1]:.2f} for XGBoost, "
         f"{rf[0]:.2f} and {rf[1]:.2f} for the random forest, and {mlp[0]:.2f} and {mlp[1]:.2f} "
-        "for the neural network (trained on 2017 and on 2018). The ranking therefore keeps some "
-        "signal, but not where an analyst would need it, at very few false alarms."
+        "for the neural network (trained on 2017 and on 2018). For these three models the ranking "
+        "keeps some signal, but not where an analyst would need it, at very few false alarms. "
+        f"Trained on 2017, the decision tree ({weak[0]:.2f}) and the Isolation Forest "
+        f"({weak[1]:.2f}) are close to chance."
     )
     found = sorted(
         (
@@ -154,14 +175,19 @@ def texts() -> dict[str, str]:
         key=lambda r: -r["tpr_oracle"]["mean"],
     )
     better = ", ".join(
-        f"{r['held_out'].replace('_', ' ')} in {NAMES[r['train_on']]} "
+        f"{FAMILIES.get(r['held_out'], r['held_out'].replace('_', ' '))} in {NAMES[r['train_on']]} "
         f"({percent(r['tpr_oracle']['mean'])})"
         for r in found
     )
+    dos = {r["train_on"]: r["tpr_oracle"] for r in rows("leave_one_family_out", model="xgboost",
+                                                         held_out="dos")}  # fmt: skip
     families = (
-        f"XGBoost finds under 5% of the attacks in {low} of {total} hidden-family tests. It does "
-        f"better on {better}. DoS and DDoS are closely related, and hiding one leaves the other in "
-        "training, which most likely explains the high values."
+        f"At 0.1% false positives, XGBoost finds under 5% of the attacks in {low} of {total} "
+        f"hidden-family tests. It does better on {better}. DoS and DDoS are related, and hiding "
+        "one leaves the other in training. This may help, but it is not a full explanation: DoS in "
+        f"CSE-CIC-IDS2018 is found only {percent(dos['csecicids2018']['mean'])} of the time "
+        "although DDoS stays in training, and the DoS result in CIC-IDS2017 varies widely between "
+        f"seeds (± {dos['cicids2017']['sd'] * 100:.1f} points)."
     )
     label = (
         f"{len(exact)} of {len(checks)} attack types match the published count exactly. DoS Hulk "
@@ -169,24 +195,32 @@ def texts() -> dict[str, str]:
         "more flows, because NFStream ends a flow after 60 quiet seconds. Heartbleed, Infiltration "
         "and Slowhttptest differ most in relative terms."
     )
+    lab_auc = max(r["auc"]["mean"] for r in rows("lab", model="random_forest"))
     lab = (
-        f"No model finds more than {percent(best_lab['tpr_oracle']['mean'])} of the lab attacks at "
-        "0.1% false positives. The lab is small and scripted, so this shows that the models do not "
-        "transfer to this traffic, not how they would do in a company."
+        "On average over seeds, no model finds more than "
+        f"{percent(best_lab['tpr_oracle']['mean'])} of the lab attacks at 0.1% false positives. "
+        f"{LAB_MIX} The random forest still ranks lab attacks well above benign flows overall (ROC "
+        f"AUC up to {lab_auc:.2f}), but not at so few false alarms. The lab is small and scripted, "
+        "so this does not show how the models would do in a company."
     )
     return llm() | {
-        "README_RESULT": f"**Not reliably.** {collapse} {no_drop} These "
-        "detectors break on attacks and networks unlike the ones they were trained on.",
+        "README_RESULT": f"**Not reliably.** {collapse} {no_drop} At a "
+        "budget of 0.1% false positives, these detectors miss most attacks from unseen families "
+        "and other networks, with exceptions such as DDoS when only that family was hidden. With more false alarms, some attack "
+        "types do transfer.",
         "ABSTRACT_RESULTS": f"{collapse} {no_drop} {fpr}",
         "RESULTS_LABEL_CHECK": label,
         "RESULTS_HEADLINE": f"{collapse} {no_drop} The two setups differ in features, labels, flow "
         "construction and duplicates at once, so the small difference has no single cause. The "
-        "tree ensembles are at least as good as the neural network in both random splits.",
-        "RESULTS_TEMPORAL": f"XGBoost keeps {late['cicids2017']} on the later days of 2017, where "
-        "most attack flows are DDoS and DoS was part of the training data. On the later days of "
-        f"2018 it finds {late['csecicids2018']} on average, with a large spread between seeds, "
-        f"and the random forest {late_rf}. These days hold only attack families absent from "
-        "training, so the result depends on how similar a new attack is to a known one.",
+        "tree ensembles score higher than the neural network in all three random splits.",
+        "RESULTS_TEMPORAL": f"XGBoost keeps {percent(late['cicids2017'])} on the later days of "
+        f"2017. On the later days of 2018 it finds {percent(late['csecicids2018'])} on average, "
+        f"with a large spread between seeds, and the random forest {percent(late_rf)}. Both later "
+        "periods are mostly DDoS, with DoS in training, so similarity between attacks does not "
+        "explain the difference. The 2018 result is very sensitive to the threshold: with the "
+        "threshold carried over from validation data, the random forest finds "
+        f"{percent(carried['random_forest'][0])} at {carried['random_forest'][1]:.2%} false "
+        f"positives and XGBoost {percent(carried['xgboost'][0])} at {carried['xgboost'][1]:.2%}.",
         "RESULTS_LEAVE_ONE_FAMILY_OUT": families,
         "RESULTS_CROSS_DATASET": f"{cross_best} {auc} {fpr}",
         "RESULTS_LAB": lab,
@@ -198,7 +232,8 @@ def texts() -> dict[str, str]:
         "BLOG_LAB": lab,
         "BLOG_DEPLOYED_FALSE_POSITIVES": fpr,
         "BLOG_CONCLUSION": "A high score on a random split shows that a model can recognise a "
-        "recording. It does not show that the model can find an attack. Before I trust a "
+        "recording. Better labels did not change that. What changed the result was the test: the "
+        "artefact is the random split of one dataset. Before I trust a "
         "detector now, I ask three things: which attacks were missing from training, which network "
         "it was tested on, and how the alarm threshold was chosen.",
     }

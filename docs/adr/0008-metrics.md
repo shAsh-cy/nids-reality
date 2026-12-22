@@ -10,5 +10,5 @@
 - ± is the standard deviation over five seeds. It is not a confidence interval, because test sets overlap between seeds.
 - Datasets are never pooled in a headline number.
 
-**Sample caps.** Each fit uses about 50,000 training, 50,000 validation and 120,000 test flows. Families with up to
+**Sample caps.** Each fit uses about 50,000 training, 50,000 validation and up to 120,000 test flows (7,295 for the lab, 72,000 to 76,000 for four 2018 hold-out tests). Families with up to
 2,000 flows are kept whole.

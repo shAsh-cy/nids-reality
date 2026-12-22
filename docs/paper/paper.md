@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Machine learning detectors for network flows often report near-perfect scores on public datasets. Those scores usually come from a random split of one dataset, with published features and labels that are known to contain errors. We ask what remains when three things change: flows are rebuilt from the raw captures, labels follow a corrected rule set, and tests use attack families or networks that the model has not seen. We re-extract flows from CIC-IDS2017 and from 59 captures of CSE-CIC-IDS2018 with one exporter, repair two capture faults, remove exact duplicates, and compare six evaluation schemes. We test a decision tree, a random forest, XGBoost, an Isolation Forest and a small neural network, each with five seeds. We report detection at a false-positive rate of 0.1% twice: with a threshold read from the test set, and with a threshold carried over from validation data. XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS, a close relative of the DoS attacks in training. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction). With a threshold carried over from validation data, the decision tree trained on CSE-CIC-IDS2018 raised false alarms on 9.6% of benign flows in the other dataset, 96 times the planned 0.1%. Code, labelling rules and generated tables are available with the project.
+Machine learning detectors for network flows often report near-perfect scores on public datasets. Those scores usually come from a random split of one dataset, with published features and labels that are known to contain errors. We ask what remains when three things change: flows are rebuilt from the raw captures, labels follow a corrected rule set, and tests use attack families or networks that the model has not seen. We re-extract flows from CIC-IDS2017 and from 59 captures of CSE-CIC-IDS2018 with one exporter, repair two capture faults, remove exact duplicates, and compare six evaluation schemes. We test a decision tree, a random forest, XGBoost, an Isolation Forest and a small neural network, each with five seeds. We report detection at a false-positive rate of 0.1% twice: with a threshold read from the test set, and with a threshold carried over from validation data. XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS. The same test on CSE-CIC-IDS2018, where the later attacks are also mostly DDoS, gives only 2.6%. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction). With a threshold carried over from validation data, the false-positive rate in the other dataset was 0.2% to 9.6% instead of the planned 0.1%. The worst case was the decision tree trained on CSE-CIC-IDS2018: 9.6%, 96 times the plan, while it found 47.0% of the attacks. Code, labelling rules and generated tables are available with the project.
 
 ## 1. Introduction
 
@@ -102,7 +102,7 @@ The first two schemes differ in features, labels, flow construction and duplicat
 
 ### 4.2 Models
 
-We use a decision tree, a random forest, XGBoost, an Isolation Forest and a small multilayer perceptron. Each has two hyperparameter candidates, and validation data decide between them. Each fit uses about 50,000 training, 50,000 validation and 120,000 test flows. Small attack families are kept whole. All experiments except the language model pilot use five seeds. The symbol ± gives the standard deviation over seeds. It is not a confidence interval, and it does not describe variation between networks.
+We use a decision tree, a random forest, XGBoost, an Isolation Forest and a small multilayer perceptron. Each has two hyperparameter candidates, and validation data decide between them. Each fit uses about 50,000 training and 50,000 validation flows, and up to about 120,000 test flows (7,295 for the lab, 72,000 to 76,000 for four hidden-family tests in CSE-CIC-IDS2018). Small attack families are kept whole. All experiments except the language model pilot use five seeds. The symbol ± gives the standard deviation over seeds. It is not a confidence interval, and it does not describe variation between networks.
 
 ### 4.3 Metrics
 
@@ -140,7 +140,7 @@ The table shows each model under each scheme.
 | csecicids2018 | lab | 0.004 ± 0.007 | 0.000 ± 0.000 | 0.010 ± 0.001 | 0.004 ± 0.003 | 0.002 ± 0.001 |
 <!-- /table -->
 
-XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS, a close relative of the DoS attacks in training. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction). The two setups differ in features, labels, flow construction and duplicates at once, so the small difference has no single cause. The tree ensembles are at least as good as the neural network in both random splits.
+XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS. The same test on CSE-CIC-IDS2018, where the later attacks are also mostly DDoS, gives only 2.6%. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction). The two setups differ in features, labels, flow construction and duplicates at once, so the small difference has no single cause. The tree ensembles score higher than the neural network in all three random splits.
 
 ### 5.2 Later days with new attacks
 
@@ -161,7 +161,7 @@ The table shows the results for later capture days, separately for each dataset.
 | csecicids2018 | xgboost | 0.026 ± 0.057 | 0.320 ± 0.407 | 0.003 ± 0.001 | 0.992 ± 0.002 | 0.334 ± 0.001 | 0.324 ± 0.001 | 0.025 ± 0.019 |
 <!-- /table -->
 
-XGBoost keeps 94.4% on the later days of 2017, where most attack flows are DDoS and DoS was part of the training data. On the later days of 2018 it finds 2.6% on average, with a large spread between seeds, and the random forest 55.1%. These days hold only attack families absent from training, so the result depends on how similar a new attack is to a known one.
+XGBoost keeps 94.4% on the later days of 2017. On the later days of 2018 it finds 2.6% on average, with a large spread between seeds, and the random forest 55.1%. Both later periods are mostly DDoS, with DoS in training, so similarity between attacks does not explain the difference. The 2018 result is very sensitive to the threshold: with the threshold carried over from validation data, the random forest finds 93.1% at 0.39% false positives and XGBoost 32.0% at 0.26%.
 
 ### 5.3 Unseen attack families
 
@@ -237,7 +237,7 @@ The table shows the results for each hidden attack family.
 | csecicids2018, web_attack unseen | xgboost | 0.041 ± 0.021 | 0.041 ± 0.021 | 0.001 ± 0.000 | 0.977 ± 0.009 | 0.384 ± 0.013 | 0.535 ± 0.011 | 0.048 ± 0.013 |
 <!-- /table -->
 
-XGBoost finds under 5% of the attacks in 9 of 13 hidden-family tests. It does better on ddos in CSE-CIC-IDS2018 (99.9%), ddos in CIC-IDS2017 (99.9%), dos in CIC-IDS2017 (58.3%), port scan in CIC-IDS2017 (20.0%). DoS and DDoS are closely related, and hiding one leaves the other in training, which most likely explains the high values.
+At 0.1% false positives, XGBoost finds under 5% of the attacks in 9 of 13 hidden-family tests. It does better on DDoS in CSE-CIC-IDS2018 (99.9%), DDoS in CIC-IDS2017 (99.9%), DoS in CIC-IDS2017 (58.3%), port scan in CIC-IDS2017 (20.0%). DoS and DDoS are related, and hiding one leaves the other in training. This may help, but it is not a full explanation: DoS in CSE-CIC-IDS2018 is found only 3.0% of the time although DDoS stays in training, and the DoS result in CIC-IDS2017 varies widely between seeds (± 30.9 points).
 
 ### 5.4 Transfer between datasets
 
@@ -258,7 +258,7 @@ The table shows both transfer directions between the two public datasets.
 | csecicids2018 → cicids2017 | xgboost | 0.031 ± 0.013 | 0.265 ± 0.181 | 0.029 ± 0.014 | 0.925 ± 0.027 | 0.600 ± 0.190 | 0.651 ± 0.161 | 0.462 ± 0.097 |
 <!-- /table -->
 
-The best result across datasets is 3.4% (XGBoost, trained on CIC-IDS2017). ROC AUC across datasets stays at 0.86 and 0.93 for XGBoost, 0.69 and 0.92 for the random forest, and 0.74 and 0.62 for the neural network (trained on 2017 and on 2018). The ranking therefore keeps some signal, but not where an analyst would need it, at very few false alarms. With a threshold carried over from validation data, the decision tree trained on CSE-CIC-IDS2018 raised false alarms on 9.6% of benign flows in the other dataset, 96 times the planned 0.1%.
+At 0.1% false positives, the best average result across datasets is 3.4% (XGBoost, trained on CIC-IDS2017, ± 3.4 points between seeds). ROC AUC across datasets stays at 0.86 and 0.93 for XGBoost, 0.69 and 0.92 for the random forest, and 0.74 and 0.62 for the neural network (trained on 2017 and on 2018). For these three models the ranking keeps some signal, but not where an analyst would need it, at very few false alarms. Trained on 2017, the decision tree (0.56) and the Isolation Forest (0.50) are close to chance. With a threshold carried over from validation data, the false-positive rate in the other dataset was 0.2% to 9.6% instead of the planned 0.1%. The worst case was the decision tree trained on CSE-CIC-IDS2018: 9.6%, 96 times the plan, while it found 47.0% of the attacks.
 
 ### 5.5 Own lab
 
@@ -284,7 +284,7 @@ The table shows models trained on public data and tested on the lab recording.
 | csecicids2018 → lab | xgboost | 0.002 ± 0.001 | 0.002 ± 0.001 | 0.000 ± 0.000 | 0.339 ± 0.075 | 0.335 ± 0.001 | 0.270 ± 0.001 | 0.093 ± 0.005 |
 <!-- /table -->
 
-No model finds more than 2.7% of the lab attacks at 0.1% false positives. The lab is small and scripted, so this shows that the models do not transfer to this traffic, not how they would do in a company.
+On average over seeds, no model finds more than 2.7% of the lab attacks at 0.1% false positives. About 99% of these attack flows are HTTP floods, Slowloris or web probes. Only 21 port scan and 29 password guessing flows remain after deduplication, so the number says little about those two. The random forest still ranks lab attacks well above benign flows overall (ROC AUC up to 0.91), but not at so few false alarms. The lab is small and scripted, so this does not show how the models would do in a company.
 
 ### 5.6 Language model pilot
 

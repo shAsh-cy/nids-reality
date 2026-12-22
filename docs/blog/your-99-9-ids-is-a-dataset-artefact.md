@@ -2,7 +2,7 @@
 
 Many intrusion detection projects end with the same sentence: the model reaches 99.9%. I wanted to know what that number means for someone who has to run the detector. So I rebuilt a well-known experiment from the raw network packets and then made the test harder, one step at a time.
 
-The short version: XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS, a close relative of the DoS attacks in training. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction).
+The short version: XGBoost trained on CIC-IDS2017 finds 99.9% of attacks at 0.1% false positives on a random split. That falls to 29.9% on average when one attack family is hidden from training, 3.4% on the other public dataset and 0.4% on our own lab traffic. It stays at 94.4% on later days of the same dataset, whose new attacks are mostly DDoS. The same test on CSE-CIC-IDS2018, where the later attacks are also mostly DDoS, gives only 2.6%. Correcting the data did not lower the random-split score (99.4% with the published files, 99.9% after correction).
 
 ## What the usual number measures
 
@@ -46,11 +46,11 @@ With these bugs handled, I asked harder questions:
 - **Another network.** I trained on the 2017 data and tested on the 2018 data, and the other way round. Both are test networks from related projects, not company networks.
 - **My own traffic.** I recorded a small isolated lab with scripted users and attacks.
 
-XGBoost finds under 5% of the attacks in 9 of 13 hidden-family tests. It does better on ddos in CSE-CIC-IDS2018 (99.9%), ddos in CIC-IDS2017 (99.9%), dos in CIC-IDS2017 (58.3%), port scan in CIC-IDS2017 (20.0%). DoS and DDoS are closely related, and hiding one leaves the other in training, which most likely explains the high values.
+At 0.1% false positives, XGBoost finds under 5% of the attacks in 9 of 13 hidden-family tests. It does better on DDoS in CSE-CIC-IDS2018 (99.9%), DDoS in CIC-IDS2017 (99.9%), DoS in CIC-IDS2017 (58.3%), port scan in CIC-IDS2017 (20.0%). DoS and DDoS are related, and hiding one leaves the other in training. This may help, but it is not a full explanation: DoS in CSE-CIC-IDS2018 is found only 3.0% of the time although DDoS stays in training, and the DoS result in CIC-IDS2017 varies widely between seeds (± 30.9 points).
 
-The best result across datasets is 3.4% (XGBoost, trained on CIC-IDS2017).
+At 0.1% false positives, the best average result across datasets is 3.4% (XGBoost, trained on CIC-IDS2017, ± 3.4 points between seeds).
 
-No model finds more than 2.7% of the lab attacks at 0.1% false positives. The lab is small and scripted, so this shows that the models do not transfer to this traffic, not how they would do in a company.
+On average over seeds, no model finds more than 2.7% of the lab attacks at 0.1% false positives. About 99% of these attack flows are HTTP floods, Slowloris or web probes. Only 21 port scan and 29 password guessing flows remain after deduplication, so the number says little about those two. The random forest still ranks lab attacks well above benign flows overall (ROC AUC up to 0.91), but not at so few false alarms. The lab is small and scripted, so this does not show how the models would do in a company.
 
 ## The threshold is part of the test
 
@@ -58,7 +58,7 @@ A detector gives each flow a score, and somebody has to decide where the alarm s
 
 I allowed one false alarm per thousand benign flows, set the threshold on validation data and then left it alone. Even that budget is generous: a network with a million benign flows a day would get a thousand false alarms a day.
 
-With a threshold carried over from validation data, the decision tree trained on CSE-CIC-IDS2018 raised false alarms on 9.6% of benign flows in the other dataset, 96 times the planned 0.1%.
+With a threshold carried over from validation data, the false-positive rate in the other dataset was 0.2% to 9.6% instead of the planned 0.1%. The worst case was the decision tree trained on CSE-CIC-IDS2018: 9.6%, 96 times the plan, while it found 47.0% of the attacks.
 
 ## And a language model?
 
@@ -68,7 +68,7 @@ The language model pilot has not been run yet.
 
 ## What I take from this
 
-A high score on a random split shows that a model can recognise a recording. It does not show that the model can find an attack. Before I trust a detector now, I ask three things: which attacks were missing from training, which network it was tested on, and how the alarm threshold was chosen.
+A high score on a random split shows that a model can recognise a recording. Better labels did not change that. What changed the result was the test: the artefact is the random split of one dataset. Before I trust a detector now, I ask three things: which attacks were missing from training, which network it was tested on, and how the alarm threshold was chosen.
 
 My own study has limits too. Both public datasets are synthetic. My lab is one short recording. Near-copies of flows remain even after I removed the exact ones.
 
