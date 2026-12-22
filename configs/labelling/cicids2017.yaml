@@ -1,0 +1,63 @@
+# Attack windows, addresses and exclusions for CIC-IDS2017.
+# Facts taken from the corrected labelling logic of Liu, Engelen et al. (IEEE CNS 2022),
+# github.com/GintsEngelen/CNS2022_Code @ f0ce502818e59e6cd062720ab2286c5ff6f2bdec.
+# Times are Unix epoch milliseconds (UTC). Rules apply in order; the last match wins.
+# `attempted: true` marks attack flows that carried no malicious payload; they count as benign.
+# Byte counts are payload-only, so `src2dst_bytes == 0` is the authors' payload filter.
+aliases:
+  gateway: &gw [172.16.0.1]          # NAT address the attackers appear under
+  web: &web [192.168.10.50]
+  attacker: &atk [205.174.165.73]
+  bots: &bots [192.168.10.15, 192.168.10.9, 192.168.10.14, 192.168.10.5, 192.168.10.8]
+  empty: &empty ["src2dst_bytes == 0"]
+rules:
+  # Tuesday
+  - {attack: FTP-Patator, start: 1499170672838, end: 1499174416932, src: *gw, dst: *web, dst_ports: [21]}
+  - {attack: FTP-Patator, start: 1499170672838, end: 1499174416932, src: *gw, dst: *web, dst_ports: [21], where: *empty, attempted: true}
+  - {attack: FTP-Patator, start: 1499170672838, end: 1499174416932, src: *gw, dst: *web, dst_ports: [21], src_ports: [52108], attempted: true}
+  - {attack: SSH-Patator, start: 1499188141049, end: 1499195059019, src: *gw, dst: *web, dst_ports: [22]}
+  - {attack: SSH-Patator, start: 1499188141049, end: 1499195059019, src: *gw, dst: *web, dst_ports: [22], where: *empty, attempted: true}
+  - {attack: SSH-Patator, start: 1499188141049, end: 1499195059019, src: *gw, dst: *web, dst_ports: [22], where: ["src2dst_bytes <= 32", "dst2src_bytes == 0"], attempted: true}
+  # Wednesday
+  - {attack: DoS Slowloris, start: 1499258926211, end: 1499258927000, src: *gw, dst: *web, dst_ports: [80], attempted: true}
+  - {attack: DoS Slowloris, start: 1499258934539, end: 1499260278501, src: *gw, dst: *web, dst_ports: [80]}
+  - {attack: DoS Slowloris, start: 1499258934539, end: 1499260278501, src: *gw, dst: *web, dst_ports: [80], src_ports: [33358, 33360, 33362, 54114], attempted: true}
+  - {attack: DoS Slowloris, start: 1499258934539, end: 1499260278501, src: *gw, dst: *web, dst_ports: [80], where: *empty, attempted: true}
+  - {attack: DoS Slowhttptest, start: 1499260537936, end: 1499261869332, src: *gw, dst: *web, dst_ports: [80]}
+  - {attack: DoS Slowhttptest, start: 1499260537936, end: 1499261869332, src: *gw, dst: *web, dst_ports: [80], src_ports: [33372, 37670], attempted: true}
+  - {attack: DoS Slowhttptest, start: 1499260537936, end: 1499261869332, src: *gw, dst: *web, dst_ports: [80], where: *empty, attempted: true}
+  - {attack: DoS Hulk, start: 1499262203194, end: 1499263641327, src: *gw, dst: *web, dst_ports: [80]}
+  - {attack: DoS Hulk, start: 1499262203194, end: 1499262300000, src: *gw, dst: *web, dst_ports: [80], src_ports: [48678, 43664], attempted: true}
+  - {attack: DoS Hulk, start: 1499262203194, end: 1499263641327, src: *gw, dst: *web, dst_ports: [80], not_src_ports: [48678, 43664], where: ["src2dst_bytes < 282"], attempted: true}
+  - {attack: DoS GoldenEye, start: 1499263803231, end: 1499264408916, src: *gw, dst: *web, dst_ports: [80]}
+  - {attack: DoS GoldenEye, start: 1499263803231, end: 1499264408916, src: *gw, dst: *web, dst_ports: [80], where: *empty, attempted: true}
+  - {attack: Heartbleed, start: 1499278335650, end: 1499279563295, src: *gw, dst: [192.168.10.51], dst_ports: [444], src_ports: [45022]}
+  - {attack: Heartbleed, start: 1499278335650, end: 1499279563295, src: *gw, dst: [192.168.10.51], dst_ports: [444], src_ports: [45022], where: *empty, attempted: true}
+  # Thursday, web attacks
+  - {attack: Web Attack - Brute Force, start: 1499343354880, end: 1499343531180, src: *gw, dst: *web, dst_ports: [80], attempted: true}
+  - {attack: Web Attack - Brute Force, start: 1499343567660, end: 1499346011623, src: *gw, dst: *web, dst_ports: [80], where: ["src2dst_packets > 20"]}
+  - {attack: Web Attack - Brute Force, start: 1499343567660, end: 1499346011623, src: *gw, dst: *web, dst_ports: [80], src_ports: [44464]}
+  - {attack: Web Attack - XSS, start: 1499346935283, end: 1499348121342, src: *gw, dst: *web, dst_ports: [80], not_src_ports: [36180, 36182, 36184, 36186, 36188, 36190], where: ["src2dst_packets >= 150"]}
+  - {attack: Web Attack - XSS, start: 1499346935283, end: 1499348121342, src: *gw, dst: *web, dst_ports: [80], not_src_ports: [36180, 36182, 36184, 36186, 36188, 36190], where: ["src2dst_packets < 150"], attempted: true}
+  - {attack: Web Attack - SQL Injection, start: 1499348127852, end: 1499348145721, src: *gw, dst: *web, dst_ports: [80], src_ports: [36180, 36182, 36184, 36186, 36188], attempted: true}
+  - {attack: Web Attack - SQL Injection, start: 1499348145732, end: 1499348575321, src: *gw, dst: *web, dst_ports: [80], not_src_ports: [36180, 36182, 36184, 36186, 36188]}
+  # Thursday, infiltration
+  - {attack: Infiltration, start: 1499361542547, end: 1499366769365, src: [192.168.10.8], dst: *atk}
+  - {attack: Infiltration, start: 1499361542547, end: 1499366769365, src: [192.168.10.8], dst: *atk, where: *empty, attempted: true}
+  - {attack: Infiltration, start: 1499361228830, end: 1499361301252, src: [192.168.10.9], dst: *atk, attempted: true}
+  - {attack: Infiltration, start: 1499363616453, end: 1499371339348, src: [192.168.10.25], dst: *atk}
+  - {attack: Infiltration, start: 1499363616453, end: 1499371339348, src: [192.168.10.25], dst: *atk, where: *empty, attempted: true}
+  - {attack: Infiltration - Portscan, start: 1499360431706, end: 1499360445729, src: *gw, dst: [192.168.10.51], src_ports: [50122, 50133]}
+  - {attack: Infiltration - Portscan, start: 1499362410884, end: 1499362444286, src: [192.168.10.8], dst: [192.168.10.5]}
+  - {attack: Infiltration - Portscan, start: 1499364314425, end: 1499366764332, src: [192.168.10.8], dst: [192.168.10.5, 192.168.10.9, 192.168.10.12, 192.168.10.14, 192.168.10.15, 192.168.10.16, 192.168.10.17, 192.168.10.19, 192.168.10.25, 192.168.10.50, 192.168.10.51]}
+  - {attack: Infiltration - Portscan, start: 1499364314425, end: 1499366764332, src: [192.168.10.8], dst: *web, where: ["src2dst_max_ps == 408"], attempted: true}
+  - {attack: Infiltration - Portscan, start: 1499364314425, end: 1499366764332, src: [192.168.10.8], dst: *web, where: ["src2dst_bytes == 176"], attempted: true}
+  - {attack: Infiltration - Portscan, start: 1499364314425, end: 1499366764332, src: [192.168.10.8], dst: *web, where: ["src2dst_bytes == 20514"], attempted: true}
+  # Friday
+  - {attack: Portscan, start: 1499446532117, end: 1499447948583, src: *gw, dst: *web}
+  - {attack: Portscan, start: 1499449905450, end: 1499451841700, src: *gw, dst: *web}
+  - {attack: Botnet, start: 1499432653990, end: 1499436122904, src: *bots, dst: *atk}
+  - {attack: Botnet, start: 1499432653990, end: 1499436122904, src: *bots, dst: *atk, where: *empty, attempted: true}
+  - {attack: Botnet, start: 1499436180000, end: 1499457684607, src: *bots, dst: *atk, attempted: true}
+  - {attack: DDoS, start: 1499453791796, end: 1499454972217, src: *gw, dst: *web}
+  - {attack: DDoS, start: 1499453791796, end: 1499454972217, src: *gw, dst: *web, where: *empty, attempted: true}

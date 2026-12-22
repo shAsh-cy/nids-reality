@@ -1,0 +1,4 @@
+# Own traffic from isolated Linux network namespaces (ADR 0006). Built by `lab/run_lab.sh`.
+name: lab
+kind: local_files
+directory: data/lab

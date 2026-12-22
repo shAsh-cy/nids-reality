@@ -1,0 +1,110 @@
+[project]
+name = "nids-reality-check"
+version = "0.1.0"
+description = "Do flow-based ML intrusion detectors survive corrected labels and unseen networks?"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "nfstream==6.6.0",
+  "numpy",
+  "pandas",
+  "pyarrow",
+  "scikit-learn",
+  "xgboost-cpu",
+  "torch",
+  "pydantic>=2",
+  "pyyaml",
+  "matplotlib",
+]
+
+[project.scripts]
+nids = "nids_reality.interfaces.cli:main"
+
+[dependency-groups]
+lab = ["asyncssh", "pyftpdlib"]
+dev = ["ruff", "mypy", "pytest", "pytest-cov", "pytest-xdist", "import-linter", "pre-commit", "pandas-stubs", "types-pyyaml", "nbclient", "nbformat", "ipykernel"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nids_reality"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "C90", "D1", "SIM", "RET", "PTH", "PL", "RUF", "ANN", "ARG", "TRY", "S"]
+ignore = ["D105", "D107", "TRY003", "S603", "PLR0913"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+
+[tool.ruff.lint.pylint]
+max-statements = 30
+
+[tool.ruff.lint.per-file-ignores]
+"lab/**" = ["ANN", "PLR2004", "S311"]
+"tests/**" = ["S101", "PLR2004", "D1", "ANN", "S311", "ARG"]
+
+[tool.mypy]
+strict = true
+packages = ["nids_reality"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["nfstream.*", "sklearn.*", "xgboost.*", "pyarrow.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["xgboost.*"]
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = ["torch.*"]
+implicit_reexport = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["tools: needs editcap / NFStream binaries"]
+
+[tool.coverage.run]
+source = ["nids_reality.domain", "nids_reality.application"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+
+[tool.importlinter]
+root_package = "nids_reality"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal layers"
+type = "layers"
+layers = [
+  "nids_reality.interfaces",
+  "nids_reality.bootstrap",
+  "nids_reality.adapters",
+  "nids_reality.application",
+  "nids_reality.ports",
+  "nids_reality.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Pydantic and frameworks stay at the edges"
+type = "forbidden"
+source_modules = ["nids_reality.domain", "nids_reality.ports", "nids_reality.application"]
+forbidden_modules = ["pydantic", "sklearn", "xgboost", "torch", "nfstream", "yaml"]

@@ -1,0 +1,29 @@
+# Native attack name -> harmonised family. Unlisted names raise an error on purpose.
+FTP-Patator: brute_force
+SSH-Patator: brute_force
+FTP-BruteForce: brute_force
+SSH-BruteForce: brute_force
+DoS Slowloris: dos
+DoS Slowhttptest: dos
+DoS Hulk: dos
+DoS GoldenEye: dos
+DDoS: ddos
+DDoS-LOIC-UDP: ddos
+DDoS-HOIC: ddos
+Heartbleed: exploit
+Web Attack - Brute Force: web_attack
+Web Attack - XSS: web_attack
+Web Attack - SQL Injection: web_attack
+Infiltration: infiltration
+Infiltration - Dropbox Download: infiltration
+Infiltration - Communication Victim Attacker: infiltration
+Infiltration - Portscan: port_scan
+Portscan: port_scan
+Botnet: botnet
+# Own lab
+Lab Port Scan: port_scan
+Lab SSH Brute Force: brute_force
+Lab FTP Brute Force: brute_force
+Lab Web Attack: web_attack
+Lab DoS Slowloris: dos
+Lab HTTP Flood: dos

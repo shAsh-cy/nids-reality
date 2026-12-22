@@ -1,0 +1,77 @@
+# Attack windows, addresses and exclusions for CSE-CIC-IDS2018. Same source, conventions and
+# commit as cicids2017.yaml. Tuesday 20-02-2018 is absent: its archive is a RAR file, which
+# cannot be read member by member (ADR 0002).
+aliases:
+  web: &web [172.31.69.25]
+  web2: &web2 [172.31.69.28]
+  one: &one [18.218.115.60]
+  many: &many [18.218.115.60, 18.219.9.1, 18.219.32.43, 18.218.55.126, 52.14.136.135, 18.219.5.43, 18.216.200.189, 18.218.229.235, 18.218.11.51, 18.216.24.42]
+  c2: &c2 [18.219.211.138]
+  implant: &implant [13.58.225.34]
+  subnet: &subnet [172.31.69.1, 172.31.69.4, 172.31.69.5, 172.31.69.6, 172.31.69.7, 172.31.69.8, 172.31.69.9, 172.31.69.10, 172.31.69.11, 172.31.69.12, 172.31.69.13, 172.31.69.14, 172.31.69.15, 172.31.69.16, 172.31.69.17, 172.31.69.18, 172.31.69.19, 172.31.69.20, 172.31.69.21, 172.31.69.22, 172.31.69.23, 172.31.69.24]
+  dropbox: &dropbox [162.125.3.1, 162.125.3.5, 162.125.3.6, 162.125.248.1, 162.125.18.133]
+  empty: &empty ["src2dst_bytes == 0"]
+rules:
+  # 14 Feb. The FTP target port was closed, so no FTP brute force ever happened.
+  - {attack: FTP-BruteForce, start: 1518618806000, end: 1518624631000, src: [18.221.219.4], dst: *web, attempted: true}
+  - {attack: FTP-BruteForce, start: 1518631281199, end: 1518631281503, src: [13.58.98.64], dst: *web, dst_ports: [21], attempted: true}
+  - {attack: SSH-BruteForce, start: 1518631310000, end: 1518636750000, src: [13.58.98.64], dst: *web, dst_ports: [22]}
+  - {attack: SSH-BruteForce, start: 1518631310000, end: 1518636750000, src: [13.58.98.64], dst: *web, dst_ports: [22], where: *empty, attempted: true}
+  # 15 Feb
+  - {attack: DoS GoldenEye, start: 1518701262000, end: 1518703905000, src: *c2, dst: *web}
+  - {attack: DoS GoldenEye, start: 1518701262000, end: 1518703905000, src: *c2, dst: *web, where: ["src2dst_rst_packets > 0", "bidirectional_duration_ms < 5050"], attempted: true}
+  - {attack: DoS GoldenEye, start: 1518701262000, end: 1518703905000, src: *c2, dst: *web, where: ["dst2src_rst_packets == 1", "dst2src_bytes == 0", "bidirectional_duration_ms > 100000"], attempted: true}
+  - {attack: DoS GoldenEye, start: 1518701262000, end: 1518703905000, src: *c2, dst: *web, where: *empty, attempted: true}
+  - {attack: DoS Slowloris, start: 1518706812000, end: 1518709321000, src: [18.217.165.70], dst: *web}
+  - {attack: DoS Slowloris, start: 1518706812000, end: 1518709321000, src: [18.217.165.70], dst: *web, where: *empty, attempted: true}
+  # 16 Feb. The advertised SlowHTTPTest is really failed FTP traffic.
+  - {attack: FTP-BruteForce, start: 1518790334000, end: 1518793513000, src: [13.59.126.31], dst: *web, attempted: true}
+  - {attack: DoS Hulk, start: 1518803127000, end: 1518803903000, src: [18.219.193.20], dst: *web}
+  - {attack: DoS Hulk, start: 1518803127000, end: 1518803903000, src: [18.219.193.20], dst: *web, where: *empty, attempted: true}
+  # 21 Feb
+  - {attack: DDoS-LOIC-UDP, start: 1519222131000, end: 1519224219000, src: *many, dst: *web2, protocol: 17}
+  - {attack: DDoS-LOIC-UDP, start: 1519222131000, end: 1519224219000, src: *many, dst: *web2, protocol: 17, where: *empty, attempted: true}
+  - {attack: DDoS-HOIC, start: 1519236668000, end: 1519239955000, src: *many, dst: *web2, protocol: 6}
+  - {attack: DDoS-HOIC, start: 1519236668000, end: 1519239955000, src: *many, dst: *web2, protocol: 6, where: *empty, attempted: true}
+  # 22 Feb
+  - {attack: Web Attack - SQL Injection, start: 1519330590418, end: 1519331276023, src: *one, dst: *web2, where: ["src2dst_bytes > 0", "dst2src_bytes > 0"]}
+  - {attack: Web Attack - SQL Injection, start: 1519330470169, end: 1519330498600, src: *one, dst: *web2, attempted: true}
+  - {attack: Web Attack - XSS, start: 1519321899783, end: 1519324181828, src: *one, dst: *web2}
+  - {attack: Web Attack - XSS, start: 1519321899783, end: 1519324181828, src: *one, dst: *web2, src_ports: [63782, 64144], attempted: true}
+  - {attack: Web Attack - XSS, start: 1519321899783, end: 1519324181828, src: *one, dst: *web2, where: *empty, attempted: true}
+  - {attack: Web Attack - Brute Force, start: 1519309071336, end: 1519313039859, src: *one, dst: *web2, where: ["src2dst_packets > 20"]}
+  - {attack: Web Attack - Brute Force, start: 1519309071336, end: 1519313039859, src: *one, dst: *web2, where: ["src2dst_packets <= 20"], attempted: true}
+  - {attack: Web Attack - Brute Force, start: 1519308824965, end: 1519308947921, src: *one, dst: *web2, attempted: true}
+  - {attack: Web Attack - Brute Force, start: 1519309071336, end: 1519313039859, src: *one, dst: *web2, where: *empty, attempted: true}
+  # 23 Feb
+  - {attack: Web Attack - SQL Injection, start: 1519412792126, end: 1519413444948, src: *one, dst: *web2, where: ["src2dst_bytes > 0", "dst2src_bytes > 0"]}
+  - {attack: Web Attack - SQL Injection, start: 1519412722675, end: 1519412787880, src: *one, dst: *web2, attempted: true}
+  - {attack: Web Attack - XSS, start: 1519405264559, end: 1519409428238, src: *one, dst: *web2}
+  - {attack: Web Attack - XSS, start: 1519405264559, end: 1519409428238, src: *one, dst: *web2, src_ports: [59173], attempted: true}
+  - {attack: Web Attack - XSS, start: 1519405264559, end: 1519409428238, src: *one, dst: *web2, where: *empty, attempted: true}
+  - {attack: Web Attack - Brute Force, start: 1519394670193, end: 1519398186407, src: *one, dst: *web2, where: ["src2dst_packets > 20"]}
+  - {attack: Web Attack - Brute Force, start: 1519394670193, end: 1519398186407, src: *one, dst: *web2, where: ["src2dst_packets <= 20"], attempted: true}
+  - {attack: Web Attack - Brute Force, start: 1519394670193, end: 1519398186407, src: *one, dst: *web2, where: *empty, attempted: true}
+  # 28 Feb
+  - {attack: Infiltration - Dropbox Download, start: 1519828404000, end: 1519829172000, src: [172.31.69.24], dst: *dropbox}
+  - {attack: Infiltration - Dropbox Download, start: 1519839771000, end: 1519839824000, src: [172.31.69.24], dst: *dropbox}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519829140000, end: 1519834135000, src: [172.31.69.24], dst: *implant}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519839839000, end: 1519843200000, src: [172.31.69.24], dst: *implant}
+  - {attack: Infiltration - Dropbox Download, start: 1519828404000, end: 1519839824000, src: [172.31.69.24], dst: *dropbox, where: *empty, attempted: true}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519829140000, end: 1519843200000, src: [172.31.69.24], dst: *implant, where: *empty, attempted: true}
+  - {attack: Infiltration - Portscan, start: 1519829182000, end: 1519843140747, src: [172.31.69.24], dst: *subnet, not_src_ports: [68]}
+  # 1 Mar
+  - {attack: Infiltration - Dropbox Download, start: 1519912390000, end: 1519912760000, src: [172.31.69.13], dst: *dropbox}
+  - {attack: Infiltration - Dropbox Download, start: 1519913032000, end: 1519918454000, src: [172.31.69.13], dst: *dropbox}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519912674000, end: 1519912745000, src: [172.31.69.13], dst: *implant}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519913075000, end: 1519928245000, src: [172.31.69.13], dst: *implant}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519928295000, end: 1519933041000, src: [172.31.69.13], dst: *implant}
+  - {attack: Infiltration - Dropbox Download, start: 1519912390000, end: 1519918454000, src: [172.31.69.13], dst: *dropbox, where: *empty, attempted: true}
+  - {attack: Infiltration - Communication Victim Attacker, start: 1519912674000, end: 1519933041000, src: [172.31.69.13], dst: *implant, where: *empty, attempted: true}
+  - {attack: Infiltration - Portscan, start: 1519913388354, end: 1519933092183, src: [172.31.69.13], dst: *subnet, not_src_ports: [68]}
+  # 2 Mar. The schedule lists bot traffic; flows in either direction belong to it.
+  - {attack: Botnet, start: 1520000008000, end: 1520020492000, src: *c2}
+  - {attack: Botnet, start: 1520000008000, end: 1520020492000, dst: *c2}
+  - {attack: Botnet, start: 1520020424000, end: 1520020492000, dst: *c2, where: ["src2dst_bytes > 0", "dst2src_rst_packets > 0"], attempted: true}
+  - {attack: Botnet, start: 1520000008000, end: 1520020492000, src: *c2, where: ["bidirectional_bytes == 0"], attempted: true}
+  - {attack: Botnet, start: 1520000008000, end: 1520020492000, dst: *c2, where: ["bidirectional_bytes == 0"], attempted: true}

@@ -1,0 +1,25 @@
+# One file describes the whole study.
+exporter: {idle_timeout_s: 120, active_timeout_s: 1800}
+seeds: [0, 1, 2, 3, 4]
+target_fpr: 0.001
+limits: {train: 100000, validation: 50000, test: 200000}
+datasets: [cicids2017, csecicids2018]
+temporal_first_test_day:
+  cicids2017: "2017-07-06"
+  csecicids2018: "2018-02-21"
+models:
+  decision_tree:
+    shallow: {max_depth: 10, class_weight: balanced}
+    deep: {min_samples_leaf: 5, class_weight: balanced}
+  random_forest:
+    plain: {n_estimators: 200, min_samples_leaf: 1}
+    regularised: {n_estimators: 200, min_samples_leaf: 10}
+  xgboost:
+    shallow: {n_estimators: 300, max_depth: 4, learning_rate: 0.1}
+    deep: {n_estimators: 300, max_depth: 8, learning_rate: 0.1}
+  isolation_forest:
+    small: {n_estimators: 200, max_samples: 256}
+    large: {n_estimators: 200, max_samples: 4096}
+  mlp:
+    narrow: {width: 64, epochs: 8}
+    wide: {width: 256, epochs: 8}

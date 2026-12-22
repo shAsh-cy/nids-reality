@@ -1,0 +1,17 @@
+# Members are pulled out of the per-day archives on AWS open data with HTTP range requests.
+# attack_hosts come from the published schedule; benign_hosts are workstations outside the
+# server subnet (172.31.69.0/24), so no flow is recorded by two selected captures.
+name: csecicids2018
+kind: zip_members
+base_url: https://cse-cic-ids2018.s3.amazonaws.com/Original%20Network%20Traffic%20and%20Log%20data/
+benign_hosts: [172.31.64.27, 172.31.65.36, 172.31.66.40, 172.31.66.89, 172.31.67.53]
+archives:
+  - {day: 2018-02-14, path: Wednesday-14-02-2018/pcap.zip, attack_hosts: [172.31.69.25]}
+  - {day: 2018-02-15, path: Thursday-15-02-2018/pcap.zip, attack_hosts: [172.31.69.25]}
+  - {day: 2018-02-16, path: Friday-16-02-2018/pcap.zip, attack_hosts: [172.31.69.25]}
+  - {day: 2018-02-21, path: Wednesday-21-02-2018/pcap.zip, attack_hosts: [172.31.69.28]}
+  - {day: 2018-02-22, path: Thursday-22-02-2018/pcap.zip, attack_hosts: [172.31.69.28]}
+  - {day: 2018-02-23, path: Friday-23-02-2018/pcap.zip, attack_hosts: [172.31.69.28]}
+  - {day: 2018-02-28, path: Wednesday-28-02-2018/pcap.zip, attack_hosts: [172.31.69.24]}
+  - {day: 2018-03-01, path: Thursday-01-03-2018/pcap.zip, attack_hosts: [172.31.69.13]}
+  - {day: 2018-03-02, path: Friday-02-03-2018/pcap.zip, attack_hosts: [172.31.69.23, 172.31.69.17, 172.31.69.14, 172.31.69.12, 172.31.69.10, 172.31.69.8]}
