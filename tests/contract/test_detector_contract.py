@@ -13,7 +13,7 @@ CONTAINER = Container(Path(__file__).parents[2])
 CASES = [(n, c) for n in CONTAINER.models.names() for c in CONTAINER.study.models[n]]
 
 
-@pytest.fixture(params=CASES, ids=lambda c: "-".join(c))
+@pytest.fixture(params=CASES, ids="-".join)
 def build(request):
     name, candidate = request.param
     factory = GridFactory(name, CONTAINER.models.get(name), CONTAINER.study.models[name])

@@ -6,6 +6,7 @@ from pathlib import Path
 from nids_reality.adapters.exporters.nfstream_exporter import NFStreamExporter, NFStreamSettings
 from nids_reality.adapters.labellers.exact_deduplicator import ExactDeduplicator
 from nids_reality.adapters.labellers.rule_labeller import RuleLabeller
+from nids_reality.adapters.llm.ollama_detector import OllamaDetector
 from nids_reality.adapters.models import sklearn_models as trees
 from nids_reality.adapters.models.mlp import MlpDetector
 from nids_reality.adapters.sources.hashed_file_source import HashedFileSource
@@ -23,6 +24,7 @@ from nids_reality.adapters.splits.strategies import (
     TemporalSplit,
     TransferSplit,
 )
+from nids_reality.adapters.storage.comparison_json import save_comparison
 from nids_reality.adapters.storage.jsonl_results import JsonlResultStore
 from nids_reality.adapters.storage.parquet_repository import (
     ParquetDatasetRepository,
@@ -31,6 +33,7 @@ from nids_reality.adapters.storage.parquet_repository import (
 from nids_reality.application.experiments import ExperimentRunner
 from nids_reality.application.extraction import ExtractionPipeline
 from nids_reality.application.labelling import LabellingPipeline
+from nids_reality.application.llm_comparison import LlmComparison
 from nids_reality.bootstrap import config as cfg
 from nids_reality.bootstrap.registry import Registry
 from nids_reality.domain.samples import SplitScheme
@@ -92,6 +95,28 @@ class Container:
             trees.GridFactory(name, self.models.get(name), grids[name]) for name in model_names
         ]
         return ExperimentRunner(factories, self.results(), self.study.target_fpr)
+
+    def compare_llm(self, model: str, size: int, schemes: Sequence[str]) -> Path:
+        """Compare a local language model with trees and store the rows."""
+        grids = self.study.models
+        classical = {
+            n: (trees.GridFactory(n, self.models.get(n), grids[n]), next(iter(grids[n])))
+            for n in ("decision_tree", "xgboost")
+        }
+        template = (self._configs / "prompts" / "flow_classifier.v1.txt").read_text()
+        comparison, seed = LlmComparison(classical, size), self.study.seeds[0]
+        rows = [
+            row
+            for scheme in schemes
+            for split in self.schemes.get(scheme)().splits(seed)
+            for row in comparison.run(split, OllamaDetector(model, template, seed), model, seed)
+        ]
+        return save_comparison(rows, self.comparison_path)
+
+    @property
+    def comparison_path(self) -> Path:
+        """Where the language-model comparison is stored."""
+        return self._results / "llm_comparison.json"
 
     def _raw(self) -> ParquetRawFlowRepository:
         return ParquetRawFlowRepository(self._data / "flows")

@@ -1,5 +1,6 @@
 """Attacks against the lab's own server, inside a network without any uplink."""
 
+import contextlib
 import http.client
 import random
 import socket
@@ -25,7 +26,9 @@ PAYLOADS = (
 
 
 def _tool(*command: str) -> None:
-    subprocess.run(command, check=False, capture_output=True, timeout=240)
+    """Run a tool for at most a minute; running out of time simply ends the attack."""
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        subprocess.run(command, check=False, capture_output=True, timeout=60)
 
 
 def _hydra(service: str, *options: str, words: int = 250) -> None:

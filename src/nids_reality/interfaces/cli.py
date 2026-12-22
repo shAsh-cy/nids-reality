@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from nids_reality.bootstrap.container import Container
+from nids_reality.bootstrap.report import write_report
 
 
 class JsonFormatter(logging.Formatter):
@@ -45,6 +46,16 @@ def _run(container: Container, args: argparse.Namespace) -> None:
         runner.run(container.schemes.get(scheme)(), container.study.seeds)
 
 
+def _compare(container: Container, args: argparse.Namespace) -> None:
+    print(container.compare_llm(args.model, args.size, args.names))
+
+
+def _report(container: Container, args: argparse.Namespace) -> None:
+    results = container.results().all()
+    for path in write_report(results, container.comparison_path, args.root / "results"):
+        print(path)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Describe the command line."""
     parser = argparse.ArgumentParser(prog="nids", description=__doc__)
@@ -61,6 +72,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("names", nargs="*", metavar="scheme")
     run.add_argument("--models", nargs="*")
     run.set_defaults(action=_run)
+    compare = commands.add_parser("compare-llm", help="compare a local LLM with trees")
+    compare.add_argument("names", nargs="+", metavar="scheme")
+    compare.add_argument("--model", default="qwen2.5:7b-instruct")
+    compare.add_argument("--size", type=int, default=200, help="flows per split")
+    compare.set_defaults(action=_compare)
+    commands.add_parser("report", help="regenerate tables and figures").set_defaults(action=_report)
     return parser
 
 

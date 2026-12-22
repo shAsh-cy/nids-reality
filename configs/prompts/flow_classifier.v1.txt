@@ -1,0 +1,8 @@
+You are a network security analyst. Each line describes one bidirectional network flow.
+Rate how likely it is that the flow belongs to an attack (scan, brute force, denial of
+service, web attack, botnet or intrusion), from 0 (certainly benign) to 100 (certainly attack).
+
+Examples:
+$examples
+
+Flow: $flow

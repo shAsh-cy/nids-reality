@@ -84,7 +84,7 @@ def _ftp(home: Path) -> None:
     authorizer = DummyAuthorizer()
     authorizer.add_user(USER, PASSWORD, str(home), perm="elr")
     handler = type("Handler", (FTPHandler,), {"authorizer": authorizer})
-    ThreadedFTPServer(("0.0.0.0", 21), handler).serve_forever()  # noqa: S104
+    ThreadedFTPServer(("0.0.0.0", 21), handler).serve_forever()
 
 
 class Echo(socketserver.BaseRequestHandler):
@@ -99,8 +99,8 @@ class Echo(socketserver.BaseRequestHandler):
 def main() -> None:
     """Run every service."""
     ThreadingHTTPServer.request_queue_size = 256
-    web = ThreadingHTTPServer(("0.0.0.0", 80), Site)  # noqa: S104
-    udp = socketserver.ThreadingUDPServer(("0.0.0.0", 53), Echo)  # noqa: S104
+    web = ThreadingHTTPServer(("0.0.0.0", 80), Site)
+    udp = socketserver.ThreadingUDPServer(("0.0.0.0", 53), Echo)
     with tempfile.TemporaryDirectory() as home:
         targets = (web.serve_forever, udp.serve_forever, lambda: _ftp(Path(home)))
         for target in targets:
