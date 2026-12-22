@@ -3,6 +3,7 @@ name = "nids-reality-check"
 version = "0.1.0"
 description = "Do flow-based ML intrusion detectors survive corrected labels and unseen networks?"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "nfstream==6.6.0",

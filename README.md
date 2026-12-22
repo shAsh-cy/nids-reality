@@ -108,3 +108,7 @@ Checks: `ruff`, `mypy --strict`, `import-linter`, and `pytest` with at least 85%
 ## Data and ethics
 
 Only public captures and our own isolated lab traffic. We share scripts, not captures. Please cite the dataset authors; references are in [the paper draft](docs/paper/paper.md).
+
+## Licence
+
+Code: [MIT](LICENSE). The datasets keep their own terms.
